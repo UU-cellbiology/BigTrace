@@ -94,6 +94,11 @@ public class OneClickCore < T extends RealType< T > >
 	/** target kernel size (grid voxels) of the downsampling **/
 	public double dDownsampleSigma = 3.0;
 
+	/** computes the FilamentTrigger signals at every point of the trace (trigger); it only observes, tracing is unchanged.
+	 * Set before init (the field then also smooths the input) **/
+	public boolean bTrigger = false;
+	public final FilamentTrigger trigger = new FilamentTrigger();
+
 	/** how the image is continued beyond its borders (only matters where the box reaches past them):
 	 * MODE = a constant background, the mode of the first box of the trace (FINDINGS, finding 8) **/
 	public MathBox.OutOfBounds oob = MathBox.OutOfBounds.MODE;
@@ -144,6 +149,8 @@ public class OneClickCore < T extends RealType< T > >
 	{
 		release();
 		boxField = new MovingBoxLineField<>(sigma, bDownsample, dDownsampleSigma, oob, nThreads);
+		if(bTrigger)
+			boxField.enableSmoothed();
 		useField(boxField);
 		NeighborsHashMap.fill( neighborsArr );
 		if(input != null)
@@ -338,6 +345,21 @@ public class OneClickCore < T extends RealType< T > >
 		LinAlgHelpers.normalize(dir);
 		addTracePointW(pos);
 		stopReason = Stop.NONE;
+		if(bTrigger)
+		{
+			trigger.reset();
+			observeTrigger();
+		}
+	}
+
+	/** the trigger signals at the current point **/
+	void observeTrigger()
+	{
+		ensureBox(pos);
+		final double [] sigPhys = new double[3];
+		for (int d = 0; d < 3; d++)
+			sigPhys[d] = sigma[d] * voxelSize[d];
+		trigger.observe(field, pos, vs, sigPhys, dir);
 	}
 
 	/** current point (input voxels) **/
@@ -464,6 +486,8 @@ public class OneClickCore < T extends RealType< T > >
 		System.arraycopy(best.x, 0, pos, 0, 3);
 		System.arraycopy(best.t, 0, dir, 0, 3);
 		addTracePointW(pos);
+		if(bTrigger)
+			observeTrigger();
 		return field.toInput(pos);
 	}
 

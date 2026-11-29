@@ -40,6 +40,19 @@ public interface LineField
 	/** normalised gradient at the grid voxel v **/
 	boolean gradientAtVoxel(long [] v, double [] g);
 
+	/** the input smoothed with the tracing sigma at the grid position x (sub-voxel), NaN where not available or not
+	 * computed by the implementation (MovingBoxLineField: enableSmoothed) **/
+	default double smoothedAt(final double [] x)
+	{
+		return Double.NaN;
+	}
+
+	/** background estimate of the input (its most frequent intensity), NaN if unknown **/
+	default double background()
+	{
+		return Double.NaN;
+	}
+
 	/** a direction in the normalised space of the hessian -> grid voxel units (unit length) **/
 	void normToGridDir(double [] tn, double [] out);
 

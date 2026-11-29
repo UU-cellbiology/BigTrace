@@ -67,6 +67,8 @@ public class MathBox
 	/** line corners (EigenValVecSymmDecomposition.computeVWCRAI) at the voxels of the box,
 	 * only if enabled (enableCorners) **/
 	ArrayImg<FloatType, FloatArray> cornImg = null;
+	/** the input smoothed with the kernel sigma (enableSmoothed), null if not enabled **/
+	ArrayImg<FloatType, FloatArray> smoothImg = null;
 
 	/** scale (voxels) per axis of the normalised derivatives (setScale) **/
 	final double [] scale = new double [] {1.0, 1.0, 1.0};
@@ -111,6 +113,15 @@ public class MathBox
 		if(gradImg == null)
 		{
 			gradImg = ArrayImgs.floats( dims[0], dims[1], dims[2], 3 );
+		}
+	}
+
+	/** also the input smoothed with the kernel sigma (smoothedAt, computeSmoothed) at the voxels of the box, allocates it **/
+	public void enableSmoothed()
+	{
+		if(smoothImg == null)
+		{
+			smoothImg = ArrayImgs.floats( dims[0], dims[1], dims[2] );
 		}
 	}
 
@@ -234,6 +245,13 @@ public class MathBox
 		return conv;
 	}
 
+	/** Gaussian smoothing with sigma (voxels, per axis), for computeSmoothed **/
+	@SuppressWarnings("rawtypes")
+	public static Convolution smoothingConvolution(final double [] sigma, final ExecutorService es)
+	{
+		return convolution(sigma, new double [] {1, 1, 1}, new int [3], es);
+	}
+
 	@SuppressWarnings({ "rawtypes", "deprecation" })
 	static Convolution convolution(final double [] sigma, final double [] scale, final int [] nDerivOrder, final ExecutorService es)
 	{
@@ -292,6 +310,44 @@ public class MathBox
 			}
 		}
 		computeSaliency(nThreads, es);
+	}
+
+	/** the smoothed input in the box (enableSmoothed first) by the smoothing convolution conv (smoothingConvolution) of input
+	 * (already extended beyond its borders) **/
+	@SuppressWarnings("rawtypes")
+	public void computeSmoothed(final RandomAccessible<?> input, final Convolution conv)
+	{
+		if(smoothImg != null)
+			process(conv, input, Views.translate(smoothImg, boxMin[0], boxMin[1], boxMin[2]));
+	}
+
+	/** smoothed input at the continuous position x, trilinearly interpolated from the voxels of the box;
+	 * NaN outside of the box or if not enabled **/
+	public double smoothedAt(final double [] x)
+	{
+		if(smoothImg == null)
+			return Double.NaN;
+		final long [] f = new long[3];
+		final double [] w = new double[3];
+		for (int d = 0; d < 3; d++)
+		{
+			f[d] = (long) Math.floor(x[d]);
+			w[d] = x[d] - f[d];
+			if(f[d] < boxMin[d] || f[d] + 1 > boxMin[d] + dims[d] - 1)
+				return Double.NaN;
+		}
+		final float [] a = smoothImg.update( null ).getCurrentStorageArray();
+		double v = 0;
+		for (int c = 0; c < 8; c++)
+		{
+			final int dx = c & 1, dy = (c >> 1) & 1, dz = (c >> 2) & 1;
+			final double wc = (dx == 1 ? w[0] : 1 - w[0]) * (dy == 1 ? w[1] : 1 - w[1]) * (dz == 1 ? w[2] : 1 - w[2]);
+			if(wc == 0)
+				continue;
+			final long i = ((f[2] + dz - boxMin[2]) * dims[1] + (f[1] + dy - boxMin[1])) * dims[0] + (f[0] + dx - boxMin[0]);
+			v += wc * a[(int) i];
+		}
+		return v;
 	}
 
 	/** one component (0-5: xx, xy, xz, yy, yz, zz) of the hessian of the box by its convolution conv of input

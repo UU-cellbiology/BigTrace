@@ -58,8 +58,12 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 	RandomAccessible< T > inputExtended;
 	/** the input in grid voxels **/
 	Interval grid;
-	/** constant continuation beyond the image (MODE), downsampled case **/
+	/** background estimate (mode of the first box of a trace): the constant continuation beyond the image (MODE) **/
 	double dBackground = 0.0;
+
+	/** smoothing convolution, if the smoothed input is enabled (enableSmoothed) **/
+	@SuppressWarnings("rawtypes")
+	Convolution convSmooth = null;
 
 	/** sigma: tracing sigma (curve thickness SD) in input voxels; bDownsample, dTargetSigma: see DownsampleGrid.computeFactors **/
 	public MovingBoxLineField(final double [] sigma, final boolean bDownsample, final double dTargetSigma, final MathBox.OutOfBounds oob_, final int nThreads_)
@@ -81,6 +85,17 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 		box.enableGradient();
 		es = Executors.newFixedThreadPool( nThreads );
 		conv = MathBox.derivativeConvolutions(sigK, sigW, es);
+	}
+
+	/** also the input smoothed with the tracing sigma (smoothedAt), one more convolution per box **/
+	public void enableSmoothed()
+	{
+		if(convSmooth == null)
+		{
+			box.enableSmoothed();
+			convSmooth = MathBox.smoothingConvolution(sigK, es);
+			bBoxValid = false;
+		}
 	}
 
 	/** the image (input voxels); also starts a new estimate of the background **/
@@ -150,16 +165,19 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 			{
 				//the background (mode) is estimated once per trace, from its first box,
 				//so the continuation beyond the image does not change while the box moves
-				inputExtended = MathBox.extend(input, oob, box.boxInterval());
+				dBackground = MathBox.estimateMode(Views.interval(input, Intervals.intersect(input, box.boxInterval())));
+				inputExtended = MathBox.extend(input, oob, dBackground);
 			}
 			box.compute(inputExtended, conv, nThreads, es);
+			if(convSmooth != null)
+				box.computeSmoothed(inputExtended, convSmooth);
 		}
 		else
 		{
 			if(inputExtended == null)
 			{
 				//as above, from the first box (input voxels, within the input)
-				dBackground = oob == MathBox.OutOfBounds.MODE ? MathBox.estimateMode(Views.interval(input, Intervals.intersect(input, availableInputInterval()))) : 0.0;
+				dBackground = MathBox.estimateMode(Views.interval(input, Intervals.intersect(input, availableInputInterval())));
 				inputExtended = MathBox.extend(input, oob, dBackground);
 			}
 			//block averages of the box and a margin for the kernels
@@ -173,7 +191,10 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 			}
 			final ArrayImg<FloatType, FloatArray> gridImg = ArrayImgs.floats(gDim);
 			DownsampleGrid.blockAverage(inputExtended, gridImg, gMin, ds);
-			box.compute(MathBox.extend(Views.translate(gridImg, gMin), oob, dBackground), conv, nThreads, es);
+			final RandomAccessible< FloatType > gridExtended = MathBox.extend(Views.translate(gridImg, gMin), oob, dBackground);
+			box.compute(gridExtended, conv, nThreads, es);
+			if(convSmooth != null)
+				box.computeSmoothed(gridExtended, convSmooth);
 		}
 		bBoxValid = true;
 		return true;
@@ -215,6 +236,18 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 	public boolean gradientAtVoxel(final long [] v, final double [] g)
 	{
 		return box.gradientAtVoxel(v, g);
+	}
+
+	@Override
+	public double smoothedAt(final double [] x)
+	{
+		return box.smoothedAt(x);
+	}
+
+	@Override
+	public double background()
+	{
+		return inputExtended == null ? Double.NaN : dBackground;
 	}
 
 	@Override
