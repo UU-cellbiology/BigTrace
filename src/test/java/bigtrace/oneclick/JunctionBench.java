@@ -40,6 +40,42 @@ public class JunctionBench
 	/** trace backwards from the click for this many SDs (-noback: off) **/
 	static final double BACK_LEN = R_TUBE + 3;
 	static boolean bBackward = true;
+	/** detector sets: the trigger fires on any of the listed signals (mu1 < 0.94, A > 0.20, B > 1.25); stalls always **/
+	static String [] DETS = {"all", "A", "mu1", "B", "A+mu1", "A+B", "mu1+B"};
+	/** the entry is taken this many SDs of trace before the trigger point (-eback) **/
+	static double E_BACK = 0;
+
+	/** the trigger point for a detector set: the first firing after 3 SDs, else the stall at the end (-1: none) **/
+	static int triggerIndex(final MultiFilamentBench.Result r, final double [] arc, final String det, final String [] why)
+	{
+		final boolean all = det.equals("all");
+		final List<String> ds = Arrays.asList(det.split("\\+"));
+		final boolean useMu = all || ds.contains("mu1"), useA = all || ds.contains("A"), useB = all || ds.contains("B");
+		for (int i = 0; i < arc.length; i++)
+		{
+			if(arc[i] < 3 * SD)
+				continue;
+			final double [] g = r.sig[i];
+			final StringBuilder sb = new StringBuilder();
+			if(useMu && g[0] < 0.94)
+				sb.append("mu1");
+			if(useA && g[1] > 0.20)
+				sb.append(sb.length() > 0 ? "+A" : "A");
+			if(useB && g[2] > 1.25)
+				sb.append(sb.length() > 0 ? "+B" : "B");
+			if(sb.length() > 0)
+			{
+				why[0] = sb.toString();
+				return i;
+			}
+		}
+		if(r.stop.equals("NO_LINE_POINT") || r.stop.equals("DIRECTION"))
+		{
+			why[0] = "stall";
+			return arc.length - 1;
+		}
+		return -1;
+	}
 
 	public static void main(final String [] args) throws Exception
 	{
@@ -56,6 +92,8 @@ public class JunctionBench
 				case "-snr": snrs = Arrays.stream(args[++i].split(",")).mapToDouble(Double::parseDouble).toArray(); break;
 				case "-out": sOut = args[++i]; break;
 				case "-noback": bBackward = false; break;
+				case "-dets": DETS = args[++i].split(","); break;
+				case "-eback": E_BACK = Double.parseDouble(args[++i]); break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -63,8 +101,8 @@ public class JunctionBench
 		final long tStart = System.currentTimeMillis();
 		try (PrintWriter w = new PrintWriter(new File(sOut, "probes.csv")); PrintWriter wc = new PrintWriter(new File(sOut, "arms.csv")))
 		{
-			final String key = "family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,outcome";
-			w.println(key + ",trig_arc_sd,trig_why,follow_sd,p0x,p0y,p0z,t0x,t0y,t0z,kEx,kEy,kEz,kE_len,psx,psy,psz,refT,ps_fil,ps_side,n_arms,own_found,ms");
+			final String key = "family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,outcome,det";
+			w.println(key + ",trig_arc_sd,trig_why,follow_sd,p0x,p0y,p0z,t0x,t0y,t0z,kEx,kEy,kEz,kE_len,psx,psy,psz,refT,ps_fil,ps_side,n_arms,own_found,ms,err_arc_sd");
 			wc.println(key + ",qx,qy,qz,dx,dy,dz,kx,ky,kz,k_len,sal_rel,ic,fil_k,side,cat");
 			for (int ds = 0; ds < MultiFilamentCases.DATA.length; ds++)
 			{
@@ -117,14 +155,15 @@ public class JunctionBench
 			MultiFilamentBench.score(c, p, pts, r);
 			final String key = String.format(Locale.US, "%s,%s,%.5f,%.5f,%s,%s,%.5f,%d,%d,%d,%s,%s", c.family, c.config, c.p1, c.p2,
 					c.variant == null ? "" : c.variant, MultiFilamentCases.DATA[c.dataset], snr, seed, k, p.fil, p.role, r.outcome);
-			probe(c, p, pts, r, core2, whole, key, w, wc);
+			for (final String det : DETS)
+				probe(c, p, pts, r, core2, whole, key + "," + det, det, w, wc);
 		}
 		core.release();
 		core2.release();
 	}
 
 	static void probe(final MCase c, final Probe p, final List<double[]> pts, final MultiFilamentBench.Result r, final OneClickCore<FloatType> core2,
-			final WholeImageField<FloatType> whole, final String key, final PrintWriter w, final PrintWriter wc)
+			final WholeImageField<FloatType> whole, final String key, final String det, final PrintWriter w, final PrintWriter wc)
 	{
 		final double [] psf = c.psf(), vox = c.voxel();
 		final int n = pts.size();
@@ -132,9 +171,14 @@ public class JunctionBench
 		for (int i = 1; i < n; i++)
 			arc[i] = arc[i - 1] + Math.sqrt(MultiFilamentCases.d2(pts.get(i), pts.get(i - 1)));
 		final String [] why = {""};
-		final int iT = ExitSearchBench.triggerIndex(r, arc, why);
-		if(iT < 0)
+		final int iTrig = triggerIndex(r, arc, det, why);
+		if(iTrig < 0)
 			return;
+		//the entry: E_BACK SDs of trace before the trigger point (not before the first point)
+		int iE = iTrig;
+		while (iE > 0 && arc[iTrig] - arc[iE] < E_BACK * SD)
+			iE--;
+		final int iT = iE;
 		final long tS = System.nanoTime();
 		//labels as in R3
 		final Curve own = c.fils.get(p.fil).c;
@@ -181,7 +225,7 @@ public class JunctionBench
 		final double refT = ExitSearchBench.entryBrightness(r, iT);
 		final double bg = whole.background();
 		//the stretch and its arms
-		final int iS = ExitSearchBench.separation(r, arc, iT);
+		final int iS = ExitSearchBench.separation(r, arc, iTrig);
 		final List<double[]> stretch = pts.subList(iT, iS + 1);
 		final List<double[]> before = new ArrayList<>(pts.subList(0, iT));
 		before.addAll(behind);
@@ -216,9 +260,9 @@ public class JunctionBench
 		}
 		wc.print(rows);
 		final int [] psLab = ExitSearchBench.label(c, pts.get(iS), sRef);
-		w.println(key + String.format(Locale.US, ",%.2f,%s,%.2f,%s,%s,%.5f,%.5f,%.5f,%.2f,%s,%.4g,%d,%d,%d,%d,%.1f", arc[iT] / SD, why[0], (arc[iS] - arc[iT]) / SD,
+		w.println(key + String.format(Locale.US, ",%.2f,%s,%.2f,%s,%s,%.5f,%.5f,%.5f,%.2f,%s,%.4g,%d,%d,%d,%d,%.1f", arc[iTrig] / SD, why[0], (arc[iS] - arc[iT]) / SD,
 				ExitChoiceBench.v3(p0, "%.3f"), ExitChoiceBench.v3(t0, "%.4f"), kE[0], kE[1], kE[2], kE[3], ExitChoiceBench.v3(pts.get(iS), "%.3f"), refT,
-				psLab[0], psLab[1], arms.size(), ownFound, (System.nanoTime() - tS) / 1e6));
+				psLab[0], psLab[1], arms.size(), ownFound, (System.nanoTime() - tS) / 1e6) + String.format(Locale.US, ",%.2f", r.errArc));
 	}
 
 	/** arms: line points on the surface of the tube of radius R_TUBE around the stretch (physical points), direction within 45 deg
