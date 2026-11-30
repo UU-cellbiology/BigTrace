@@ -37,6 +37,9 @@ public class JunctionBench
 	static final double R_TUBE = 5;
 	static final double SAL_FRAC = 0.5;
 	static final double CURV_LEN = 6;
+	/** trace backwards from the click for this many SDs (-noback: off) **/
+	static final double BACK_LEN = R_TUBE + 3;
+	static boolean bBackward = true;
 
 	public static void main(final String [] args) throws Exception
 	{
@@ -52,6 +55,7 @@ public class JunctionBench
 				case "-data": datas = Arrays.asList(args[++i].split(",")); break;
 				case "-snr": snrs = Arrays.stream(args[++i].split(",")).mapToDouble(Double::parseDouble).toArray(); break;
 				case "-out": sOut = args[++i]; break;
+				case "-noback": bBackward = false; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -153,16 +157,34 @@ public class JunctionBench
 		//entry state and its curvature (outward = backwards along the trace)
 		final double [] p0 = pts.get(iT);
 		final double [] t0 = ExitSearchBench.heading(pts, arc, iT);
+		//the filament behind the click: traced backwards from the start, so the entry is known at least BACK_LEN SDs back
+		final List<double[]> behind = new ArrayList<>();
+		if(bBackward)
+		{
+			int j = 0;
+			while (j < n - 1 && arc[j] < 2 * SD)
+				j++;
+			final double [] t1 = unit(pts.get(j), pts.get(0));
+			final List<double[]> bt = outward(core2, c, pts.get(0), t1, BACK_LEN);
+			behind.addAll(bt.subList(1, bt.size()));
+		}
 		final List<double[]> back = new ArrayList<>();
 		for (int i = iT; i >= 0 && arc[iT] - arc[i] <= CURV_LEN * SD; i--)
 			back.add(pts.get(i));
+		double ab = arc[iT];
+		for (int i = 0; i < behind.size() && ab <= CURV_LEN * SD; i++)
+		{
+			ab += Math.sqrt(MultiFilamentCases.d2(behind.get(i), back.get(back.size() - 1)));
+			back.add(behind.get(i));
+		}
 		final double [] kE = curvature(back);
 		final double refT = ExitSearchBench.entryBrightness(r, iT);
 		final double bg = whole.background();
 		//the stretch and its arms
 		final int iS = ExitSearchBench.separation(r, arc, iT);
 		final List<double[]> stretch = pts.subList(iT, iS + 1);
-		final List<double[]> before = pts.subList(0, iT);
+		final List<double[]> before = new ArrayList<>(pts.subList(0, iT));
+		before.addAll(behind);
 		final List<double[]> arms = tube(c, whole, core2, stretch, before, salRef);
 		int ownFound = 0;
 		final StringBuilder rows = new StringBuilder();
@@ -283,6 +305,11 @@ public class JunctionBench
 	/** one-click stepping from the arm q outward (direction d) for up to CURV_LEN SDs (physical points, q first) **/
 	static List<double[]> outward(final OneClickCore<FloatType> core2, final MCase c, final double [] q, final double [] d)
 	{
+		return outward(core2, c, q, d, CURV_LEN);
+	}
+
+	static List<double[]> outward(final OneClickCore<FloatType> core2, final MCase c, final double [] q, final double [] d, final double len)
+	{
 		final double [] vox = c.voxel();
 		final List<double[]> out = new ArrayList<>();
 		out.add(new double [] {q[0], q[1], q[2]});
@@ -296,7 +323,7 @@ public class JunctionBench
 			final double [] x = {s[0] * vox[0], s[1] * vox[1], s[2] * vox[2]};
 			a += Math.sqrt(MultiFilamentCases.d2(x, out.get(out.size() - 1)));
 			out.add(x);
-			if(a >= CURV_LEN * SD)
+			if(a >= len * SD)
 				break;
 		}
 		return out;
