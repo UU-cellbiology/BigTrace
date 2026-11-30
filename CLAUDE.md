@@ -1,0 +1,102 @@
+# BigTrace: one-click tracing work (branch remakeOC)
+
+This file hands over the one-click tracing work done in a cloud session (Nov 2026) to Claude Code on this machine.
+Read it before working on one-click tracing; the findings documents below hold the full results.
+
+## Working rules (from Eugene)
+
+- Move step by step; agree each step before starting it.
+- Only results confirmed by an experiment go into the findings documents; interpretations are marked as such.
+- Analysis comes before solutions. No case-specific patches.
+- Every step is measured against the tracer as it is, on the same cases (same images, seeds, clicks).
+- Plots are publication style (small fonts, no top/right spines, labelled panels a, b, c; colours: own filament blue
+  `#257de0`, other filament orange `#f47230`, grey `#bdbdbd`).
+- Commit locally; never push unless asked.
+- When a number in a findings document turns out to be wrong, correct it in the document and say so (a dated
+  correction note), do not silently overwrite.
+
+## Findings documents (claude.ai)
+
+- Findings: Tracer multiple filaments (M1–M6, why the tracer fails among several filaments):
+  https://claude.ai/artifact/WvQSmg4Sd6VnsQV6vs4C9h
+- Findings: multi filament resolver (R1–R7, the resolver designed and measured on synthetic data; summary at the top):
+  https://claude.ai/artifact/Xggu6upqNQEeSQodoUV2iY
+- Findings: one-click tracing on real data (the next document; plan D0–D6, no findings yet):
+  https://claude.ai/artifact/EueF13411E1kEvUqQX54Xq
+- Earlier: One-click tracing: design review and simplification plan: https://claude.ai/artifact/DSuiLPNRKzr9RxH4fFfEQz ;
+  single-filament findings: https://claude.ai/artifact/8Fs3nvnFtcemeH3bnZzpTL
+
+## Units and conventions
+
+- Distances in PSF SDs (SD), scaled per axis. Synthetic datasets: A (voxel 1,1,1; PSF 2,2,2) and D2 (voxel 1,1,3; PSF 2,2,6),
+  so 1 SD = 2 units in xy. Noise: noise-free and SNR 3 (2 seeds). Images continuous unless noted (puncta every 3 SDs in R1).
+- A trace point is "on" a filament within 1.5 PSF SDs. Roles of a probe (a click + a direction): PASS (go through),
+  END (stop at the own end), BRIDGE (cross the gap), PARALLEL, SINGLE.
+- A resolver decision counts as a failure when its trigger fired only after the trace had left its own filament.
+
+## State of the code
+
+Main code (`src/main/java/bigtrace/math`):
+
+- `FilamentTrigger`: the trigger signals at each trace point: mu1 (largest eigenvalue of the saliency-weighted orientation
+  tensor in a ball of 1 SIGMA; fires < 0.94), A (forward contrast 2 SIGMA ahead; > 0.20), B (orientation-corrected
+  brightness against its trailing median 4–12 SIGMA back; > 1.25). Exposes mu1, A, B, ic, icRef, fired, reason.
+- `OneClickCore`: `bTrigger` (default false) runs the trigger at every accepted point; observe-only, tracing unchanged.
+  The resolver is NOT in OneClickCore yet (next step D0).
+- `MathBox` / `LineField` / `MovingBoxLineField`: the input smoothed with the tracing sigma (`enableSmoothed`, `smoothedAt`)
+  and the background estimate (`background`, the mode).
+
+Test benches (`src/test/java/bigtrace/oneclick`), headless:
+
+| Class | What | Step |
+|---|---|---|
+| `MultiFilamentCases` | the synthetic test set with labelled filaments and probes (crossings, contacts, parallel pairs, bundles, kissing pairs, gaps, single curves) | R1 |
+| `MultiFilamentBench` | traces every probe, scores the outcome; `-trigger` adds the trigger signals per point | R1, R2 |
+| `ExitSearchBench`, `WholeImageField` | exits after the trigger: half shell + back-trace vs following the merged ridge | R3 |
+| `ExitChoiceBench` | exits at the separation point with everything a choice rule needs | R4 |
+| `TriggerTimingBench` | mu1, A, B along every trace, relative to the junction | R4 |
+| `JunctionBench` | the whole junction: arms on a tube, curvature, backward trace (`-noback` off), detector sets (`-dets`), entry offset (`-eback`, `-ebacknota`), bridge candidates (`-cone`), the stepper's exit arm | R5–R6, follow-ups |
+| `ParallelBrightnessBench` | brightness of parallel-pair traces against a single filament | R7 |
+| `KinkBench` | how sharply traces turn per step and over windows | follow-up |
+
+Build and run (not verified from the cloud session, which compiled with its own classpath):
+
+```
+mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=cp.txt
+java -cp target/classes:target/test-classes:$(cat cp.txt) bigtrace.oneclick.JunctionBench -dets all -cone -out analysis/oneclick/r6/full
+```
+
+A full JunctionBench run (A and D2, SNR 0 and 3) takes about 15 min on 2 threads.
+
+## The resolver as designed (R1–R7 + follow-ups)
+
+1. Trigger: mu1 < 0.94, A > 0.20 or B > 1.25 (any of the three), or a stall.
+2. Follow the merged ridge to the separation point: first point from which, for 2 SDs, mu1 >= 0.94, A <= 0.20 and the
+   corrected brightness <= 1.25 x its value at the trigger.
+3. Arms: line points on a tube of 5 SDs around the trace from the trigger to the separation point (distance within 0.5 SD,
+   line direction within 45 deg of the outward normal, saliency >= 0.5 of the trace's, merged within 1.5 SDs), more than
+   2 SDs from the trace before the trigger and from the filament traced 8 SDs backwards from the click.
+4. Joint assignment: entry arm E (trigger point, direction back along the heading = chord over the last 2 SDs) + arms;
+   pair cost = (angle(-d_a, u) + angle(d_b, u)) / 2 with u the chord a -> b; an arm left alone costs 45 deg; cheapest
+   pairing of all arms. Among pairings within 10 deg of the best, the one with E's cheapest pair (E alone = 45 deg).
+   If the margin is < 10 deg and the stepper left by a different arm, keep the stepper's arm (never override a stop).
+5. Bridge when E is left alone: straightest candidate (pair cost from E) in a cone of 45 deg and 25 SDs ahead of the
+   separation point, line direction within 30 deg, saliency >= 0.5; never on the line of an arm paired with another
+   (within 1.5 SDs and 30 deg of it). No brightness term.
+6. Options: detector set (all three by default; A alone fewest calls); ambiguity flag (margin < 10 deg); kink limit (off;
+   60 deg suggested where end-to-end filaments matter); curvature match between arms (w = 600 deg per 1/unit); entry 2.5 SDs
+   back when the trigger is not A; "may hold two filaments" warning (brightness > 1.35 x an absolute single-filament reference).
+
+Known limits: V-shaped bundles, curving filament of kissing pairs and bending crossings are ambiguous from the arms;
+end-to-end kinks are not resolved (the trigger usually fires after the turn); parallel pairs closer than 3 SDs unresolved.
+
+## Analysis scripts
+
+`analysis/oneclick/` holds the Python analysis and figure scripts of R1–R7 (see its README). Results (CSV) are not in
+the repository; the README says which bench run writes which folder.
+
+## Next
+
+D0 of the real-data plan: build the resolver into OneClickCore as an option (off by default), check it reproduces the
+JunctionBench results on the synthetic set, then D1: a harness that scores one-click traces on real stacks against
+semi-auto reference traces.
