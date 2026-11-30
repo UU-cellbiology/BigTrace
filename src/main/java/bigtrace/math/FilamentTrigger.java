@@ -31,6 +31,8 @@ public class FilamentTrigger
 
 	/** last values (NaN where not available) **/
 	public double mu1 = Double.NaN, A = Double.NaN, B = Double.NaN;
+	/** last orientation-corrected brightness (I - background) f(t) and its trailing reference (NaN where not available) **/
+	public double ic = Double.NaN, icRef = Double.NaN;
 	/** the trigger fired at the last point, and by which signals ("mu1", "A", "B", joined by +) **/
 	public boolean fired = false;
 	public String reason = "";
@@ -38,14 +40,14 @@ public class FilamentTrigger
 	/** trace so far: positions (physical), arc length (physical), corrected brightness **/
 	final ArrayList<double[]> hist = new ArrayList<>();
 	final ArrayList<Double> arc = new ArrayList<>();
-	final ArrayList<Double> ic = new ArrayList<>();
+	final ArrayList<Double> icHist = new ArrayList<>();
 
 	public void reset()
 	{
 		hist.clear();
 		arc.clear();
-		ic.clear();
-		mu1 = A = B = Double.NaN;
+		icHist.clear();
+		mu1 = A = B = ic = icRef = Double.NaN;
 		fired = false;
 		reason = "";
 	}
@@ -89,24 +91,27 @@ public class FilamentTrigger
 		final double icNow = i0 > 0 ? i0 * sXY * Math.sqrt(f) : Double.NaN;
 		//trailing reference
 		B = Double.NaN;
+		icRef = Double.NaN;
+		ic = icNow;
 		final ArrayList<Double> w = new ArrayList<>();
 		for (int k = 0; k < hist.size(); k++)
 		{
 			final double back = a - arc.get(k);
-			if(back >= REF_FROM_SD * sXY && back <= REF_TO_SD * sXY && !Double.isNaN(ic.get(k)))
-				w.add(ic.get(k));
+			if(back >= REF_FROM_SD * sXY && back <= REF_TO_SD * sXY && !Double.isNaN(icHist.get(k)))
+				w.add(icHist.get(k));
 		}
 		if(w.size() >= 4 && !Double.isNaN(icNow))
 		{
 			final double [] v = w.stream().mapToDouble(Double::doubleValue).toArray();
 			Arrays.sort(v);
 			final double med = v.length % 2 == 1 ? v[v.length / 2] : 0.5 * (v[v.length / 2 - 1] + v[v.length / 2]);
+			icRef = med;
 			if(med > 0)
 				B = icNow / med;
 		}
 		hist.add(x);
 		arc.add(a);
-		ic.add(icNow);
+		icHist.add(icNow);
 		final StringBuilder r = new StringBuilder();
 		if(mu1 < MU1_MAX)
 			r.append("mu1");

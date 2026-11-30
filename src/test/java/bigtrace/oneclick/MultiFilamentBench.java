@@ -64,6 +64,8 @@ public class MultiFilamentBench
 		/** trigger (with -trigger): fired at each trace point, and why **/
 		boolean [] fired;
 		String [] why;
+		/** the trigger signals per trace point: mu1, A, B, corrected brightness and its trailing reference **/
+		double [][] sig;
 		/** caught: 1 the trigger fired before the trace left its own filament (traces that left it), 0 not, -1 the trace never left it;
 		 * lead: arc length from the first firing to that point (SDs); calls: firings (re-armed after 2 SDs) on the scored part (after
 		 * the first 3 SDs), arc: its length (SDs) **/
@@ -222,20 +224,24 @@ public class MultiFilamentBench
 		final ArrayList<Boolean> fired = new ArrayList<>();
 		final ArrayList<String> why = new ArrayList<>();
 		pts.add(new double [] {start[0] * vox[0], start[1] * vox[1], start[2] * vox[2]});
+		final ArrayList<double[]> sig = new ArrayList<>();
 		fired.add(core.bTrigger && core.trigger.fired);
 		why.add(core.bTrigger ? core.trigger.reason : "");
+		sig.add(new double [] {core.trigger.mu1, core.trigger.A, core.trigger.B, core.trigger.ic, core.trigger.icRef});
 		double [] q;
 		while (pts.size() < MAX_STEPS && (q = core.step()) != null)
 		{
 			pts.add(new double [] {q[0] * vox[0], q[1] * vox[1], q[2] * vox[2]});
 			fired.add(core.bTrigger && core.trigger.fired);
 			why.add(core.bTrigger ? core.trigger.reason : "");
+			sig.add(new double [] {core.trigger.mu1, core.trigger.A, core.trigger.B, core.trigger.ic, core.trigger.icRef});
 		}
 		r.stop = pts.size() >= MAX_STEPS ? "MAX_STEPS" : core.stopReason.toString();
 		if(core.bTrigger)
 		{
 			r.fired = new boolean[fired.size()];
 			r.why = why.toArray(new String[0]);
+			r.sig = sig.toArray(new double[0][]);
 			for (int i = 0; i < r.fired.length; i++)
 				r.fired[i] = fired.get(i);
 		}
