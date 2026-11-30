@@ -44,6 +44,8 @@ public class JunctionBench
 	static String [] DETS = {"all", "A", "mu1", "B", "A+mu1", "A+B", "mu1+B"};
 	/** the entry is taken this many SDs of trace before the trigger point (-eback) **/
 	static double E_BACK = 0;
+	/** apply E_BACK only when the trigger is not A (A fires before the merge bends the trace; -ebacknota) **/
+	static boolean E_BACK_NOT_A = false;
 	/** R6: also write the bridge candidates (cone.csv): line points ahead of the separation point, within CONE_DEG of the entry
 	 * heading and CONE_LEN SDs, line direction within CONE_BETA of it, saliency at least CONE_SAL of the trace's (-cone) **/
 	static PrintWriter coneOut = null;
@@ -99,6 +101,7 @@ public class JunctionBench
 				case "-noback": bBackward = false; break;
 				case "-dets": DETS = args[++i].split(","); break;
 				case "-eback": E_BACK = Double.parseDouble(args[++i]); break;
+				case "-ebacknota": E_BACK = Double.parseDouble(args[++i]); E_BACK_NOT_A = true; break;
 				case "-cone": bCone = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
@@ -110,8 +113,8 @@ public class JunctionBench
 		try (PrintWriter w = new PrintWriter(new File(sOut, "probes.csv")); PrintWriter wc = new PrintWriter(new File(sOut, "arms.csv")))
 		{
 			final String key = "family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,outcome,det";
-			w.println(key + ",trig_arc_sd,trig_why,follow_sd,p0x,p0y,p0z,t0x,t0y,t0z,kEx,kEy,kEz,kE_len,psx,psy,psz,refT,ps_fil,ps_side,n_arms,own_found,ms,err_arc_sd");
-			wc.println(key + ",qx,qy,qz,dx,dy,dz,kx,ky,kz,k_len,sal_rel,ic,fil_k,side,cat");
+			w.println(key + ",trig_arc_sd,trig_why,follow_sd,p0x,p0y,p0z,t0x,t0y,t0z,kEx,kEy,kEz,kE_len,psx,psy,psz,refT,ps_fil,ps_side,n_arms,own_found,ms,err_arc_sd,ab_seen,stalled");
+			wc.println(key + ",qx,qy,qz,dx,dy,dz,kx,ky,kz,k_len,sal_rel,ic,fil_k,side,cat,on_trace");
 			if(coneOut != null)
 				coneOut.println(key + ",qx,qy,qz,dx,dy,dz,dist_sd,alpha,beta,sal_rel,ic,fil_k,side,cat");
 			for (int ds = 0; ds < MultiFilamentCases.DATA.length; ds++)
@@ -188,7 +191,8 @@ public class JunctionBench
 			return;
 		//the entry: E_BACK SDs of trace before the trigger point (not before the first point)
 		int iE = iTrig;
-		while (iE > 0 && arc[iTrig] - arc[iE] < E_BACK * SD)
+		final double eBack = E_BACK_NOT_A && why[0].contains("A") ? 0 : E_BACK;
+		while (iE > 0 && arc[iTrig] - arc[iE] < eBack * SD)
 			iE--;
 		final int iT = iE;
 		final long tS = System.nanoTime();
@@ -268,7 +272,13 @@ public class JunctionBench
 				f += d[j] * d[j] / (psf[j] * psf[j]);
 			final double ic = i0 * psf[0] * Math.sqrt(f);
 			rows.append(key).append(String.format(Locale.US, ",%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%.2f,%.3f,%.4g,%d,%d,%s%n", q[0], q[1], q[2], d[0], d[1], d[2],
-					kq[0], kq[1], kq[2], kq[3], q[7] / salRef, ic, lab[0], lab[1], cat));
+					kq[0], kq[1], kq[2], kq[3], q[7] / salRef, ic, lab[0], lab[1], cat)).setLength(rows.length() - System.lineSeparator().length());
+			//the stepper's own way out: the arm lies on the trace beyond the separation point
+			boolean onTrace = false;
+			for (int i = iS; i < n && !onTrace; i++)
+				if(MultiFilamentCases.nd(pts.get(i), q, psf) <= 2)
+					onTrace = true;
+			rows.append(onTrace ? ",1" : ",0").append(System.lineSeparator());
 		}
 		wc.print(rows);
 		if(coneOut != null)
@@ -298,7 +308,8 @@ public class JunctionBench
 		final int [] psLab = ExitSearchBench.label(c, pts.get(iS), sRef);
 		w.println(key + String.format(Locale.US, ",%.2f,%s,%.2f,%s,%s,%.5f,%.5f,%.5f,%.2f,%s,%.4g,%d,%d,%d,%d,%.1f", arc[iTrig] / SD, why[0], (arc[iS] - arc[iT]) / SD,
 				ExitChoiceBench.v3(p0, "%.3f"), ExitChoiceBench.v3(t0, "%.4f"), kE[0], kE[1], kE[2], kE[3], ExitChoiceBench.v3(pts.get(iS), "%.3f"), refT,
-				psLab[0], psLab[1], arms.size(), ownFound, (System.nanoTime() - tS) / 1e6) + String.format(Locale.US, ",%.2f", r.errArc));
+				psLab[0], psLab[1], arms.size(), ownFound, (System.nanoTime() - tS) / 1e6) + String.format(Locale.US, ",%.2f,%d,%d", r.errArc,
+				abSeen(r, iTrig, iS) ? 1 : 0, iS >= n - 1 && (r.stop.equals("NO_LINE_POINT") || r.stop.equals("DIRECTION")) ? 1 : 0));
 	}
 
 	/** arms: line points on the surface of the tube of radius R_TUBE around the stretch (physical points), direction within 45 deg
@@ -500,6 +511,15 @@ public class JunctionBench
 				out.add(q);
 		}
 		return out;
+	}
+
+	/** A or B fired anywhere from the trigger to the separation point **/
+	static boolean abSeen(final MultiFilamentBench.Result r, final int i0, final int i1)
+	{
+		for (int i = i0; i <= i1 && i < r.sig.length; i++)
+			if(r.sig[i][1] > 0.20 || r.sig[i][2] > 1.25)
+				return true;
+		return false;
 	}
 
 	static double [] unit(final double [] a, final double [] b)
