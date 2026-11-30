@@ -59,14 +59,16 @@ Test benches (`src/test/java/bigtrace/oneclick`), headless:
 | `ParallelBrightnessBench` | brightness of parallel-pair traces against a single filament | R7 |
 | `KinkBench` | how sharply traces turn per step and over windows | follow-up |
 
-Build and run (not verified from the cloud session, which compiled with its own classpath):
+Build and run (verified on this machine 2026-11-30; the pom's release 1.8 needs the Java 8 JDK, the default JDK 21 refuses it):
 
 ```
-mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=cp.txt
-java -cp target/classes:target/test-classes:$(cat cp.txt) bigtrace.oneclick.JunctionBench -dets all -cone -out analysis/oneclick/r6/full
+JAVA_HOME=/usr/lib/jvm/zulu8 mvn -q -o test-compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+/usr/lib/jvm/zulu8/bin/java -cp target/classes:target/test-classes:$(cat target/cp.txt) bigtrace.oneclick.JunctionBench -dets all -cone -out analysis/oneclick/r6/full
 ```
 
-A full JunctionBench run (A and D2, SNR 0 and 3) takes about 15 min on 2 threads.
+A full JunctionBench run (A and D2, SNR 0 and 3) takes about 24 min here (two run in parallel); MultiFilamentBench -puncta about 16 min.
+Python for `analysis/oneclick`: `~/.venvs/bigtrace/bin/python` (numpy, pandas 3, matplotlib). The R1–R7 summary table and the
+follow-up table (trust the stepper, entry back if not A) reproduce exactly from fresh runs (D0 step 0).
 
 ## The resolver as designed (R1–R7 + follow-ups)
 
