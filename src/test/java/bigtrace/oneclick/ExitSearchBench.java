@@ -189,39 +189,8 @@ public class ExitSearchBench
 			}
 			w.println(key + String.format(Locale.US, ",%.2f,%s,%d,half,%g,NaN,%s,%.1f", arc[iT] / SD, why, r.caught, R, tl.row(), (System.nanoTime() - tS) / 1e6));
 		}
-		//FOLLOW: the separation point, the first point after the trigger from which, for 2 SDs, mu1 and A are quiet and the
-		//brightness is back below B_MIN times the reference frozen at the trigger (the entry state)
-		double refT = r.sig[iT][4];
-		if(Double.isNaN(refT))
-		{
-			final ArrayList<Double> b = new ArrayList<>();
-			for (int i = 0; i < iT; i++)
-				if(!Double.isNaN(r.sig[i][3]))
-					b.add(r.sig[i][3]);
-			b.sort(Comparator.naturalOrder());
-			refT = b.isEmpty() ? Double.NaN : b.get(b.size() / 2);
-		}
-		final boolean [] quiet = new boolean[n];
-		for (int i = 0; i < n; i++)
-		{
-			final double [] g = r.sig[i];
-			quiet[i] = !(g[0] < 0.94) && !(g[1] > 0.20) && !(g[3] / refT > 1.25);
-		}
-		int iS = n - 1;
-		for (int i = iT + 1; i < n; i++)
-		{
-			if(!quiet[i])
-				continue;
-			int j = i;
-			while (j < n && quiet[j] && arc[j] - arc[i] < 2 * SD)
-				j++;
-			if(j >= n || arc[j] - arc[i] >= 2 * SD)
-			{
-				iS = i;
-				break;
-			}
-			i = j;
-		}
+		//FOLLOW
+		final int iS = separation(r, arc, iT);
 		final double [] ps = pts.get(iS);
 		final List<double[]> past = pts.subList(0, iS + 1);
 		for (final double R : R_FOLLOW)
@@ -238,6 +207,70 @@ public class ExitSearchBench
 			w.println(key + String.format(Locale.US, ",%.2f,%s,%d,follow,%g,%.2f,%s,%.1f", arc[iT] / SD, why, r.caught, R, (arc[iS] - arc[iT]) / SD, tl.row(),
 					(System.nanoTime() - tS) / 1e6));
 		}
+	}
+
+	/** FOLLOW: the separation point, the first point after the trigger point iT from which, for 2 SDs, mu1 and A are quiet and the
+	 * brightness is back below B_MIN times the reference frozen at the trigger (the entry state); else the last point **/
+	static int separation(final MultiFilamentBench.Result r, final double [] arc, final int iT)
+	{
+		final int n = arc.length;
+		return separation(r, arc, iT, entryBrightness(r, iT), n);
+	}
+
+	/** the corrected brightness reference at the trigger point (trailing median), else the median before it **/
+	static double entryBrightness(final MultiFilamentBench.Result r, final int iT)
+	{
+		double refT = r.sig[iT][4];
+		if(Double.isNaN(refT))
+		{
+			final ArrayList<Double> b = new ArrayList<>();
+			for (int i = 0; i < iT; i++)
+				if(!Double.isNaN(r.sig[i][3]))
+					b.add(r.sig[i][3]);
+			b.sort(Comparator.naturalOrder());
+			refT = b.isEmpty() ? Double.NaN : b.get(b.size() / 2);
+		}
+		return refT;
+	}
+
+	static int separation(final MultiFilamentBench.Result r, final double [] arc, final int iT, final double refT, final int n)
+	{
+		final boolean [] quiet = new boolean[n];
+		for (int i = 0; i < n; i++)
+		{
+			final double [] g = r.sig[i];
+			quiet[i] = !(g[0] < 0.94) && !(g[1] > 0.20) && !(g[3] / refT > 1.25);
+		}
+		for (int i = iT + 1; i < n; i++)
+		{
+			if(!quiet[i])
+				continue;
+			int j = i;
+			while (j < n && quiet[j] && arc[j] - arc[i] < 2 * SD)
+				j++;
+			if(j >= n || arc[j] - arc[i] >= 2 * SD)
+				return i;
+			i = j;
+		}
+		return n - 1;
+	}
+
+	/** the trigger point: the first firing after 3 SDs, else the stall at the end (-1: none); why[0] gets the reason **/
+	static int triggerIndex(final MultiFilamentBench.Result r, final double [] arc, final String [] why)
+	{
+		final int n = arc.length;
+		for (int i = 0; i < n; i++)
+			if(arc[i] >= 3 * SD && r.fired[i])
+			{
+				why[0] = r.why[i];
+				return i;
+			}
+		if(r.stop.equals("NO_LINE_POINT") || r.stop.equals("DIRECTION"))
+		{
+			why[0] = "stall";
+			return n - 1;
+		}
+		return -1;
 	}
 
 	/** counts of the exits found **/
