@@ -2,11 +2,14 @@ package bigtrace.oneclick;
 
 import java.io.File;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
 import bigtrace.math.FilamentResolver;
+import bigtrace.math.FilamentTrigger;
+import bigtrace.math.MathBox;
 import bigtrace.math.OneClickCore;
 import bigtrace.oneclick.MultiFilamentCases.MCase;
 import bigtrace.oneclick.MultiFilamentCases.Probe;
@@ -20,7 +23,12 @@ import net.imglib2.type.numeric.real.FloatType;
  * Every probe is traced with the resolver on; the first junction's decision is written with the arms labelled against the known
  * filaments as in JunctionBench (own, other, back, noise), for comparison with the bench's decisions (r8.py, trust the stepper),
  * and the whole trace is scored as in MultiFilamentBench.
- * decisions.csv: one row per probe (key as JunctionBench, det "all"). Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] **/
+ * decisions.csv: one row per probe (key as JunctionBench, det "all").
+ * -arms: also arms.csv, one row per arm of the first decision: mu1 (the trigger's ball) at the arm point, its saliency and
+ * orientation-corrected brightness against the trace's (the brightness median 4-12 SDs before the entry), the number of
+ * branches leaving spheres of 2, 3 and 4 SDs around it, and against the known filaments: how many lie within 1.5 SDs of it and the
+ * distance to the nearest filament end among those.
+ * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] **/
 public class ResolverBench
 {
 	static final double SD = MultiFilamentCases.SD;
@@ -39,13 +47,18 @@ public class ResolverBench
 				case "-data": datas = Arrays.asList(args[++i].split(",")); break;
 				case "-snr": snrs = Arrays.stream(args[++i].split(",")).mapToDouble(Double::parseDouble).toArray(); break;
 				case "-out": sOut = args[++i]; break;
+				case "-arms": bArms = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
 		new File(sOut).mkdirs();
 		final long tStart = System.currentTimeMillis();
-		try (PrintWriter w = new PrintWriter(new File(sOut, "decisions.csv")))
+		try (PrintWriter w = new PrintWriter(new File(sOut, "decisions.csv"));
+				PrintWriter wa = bArms ? new PrintWriter(new File(sOut, "arms.csv")) : null)
 		{
+			if(wa != null)
+				wa.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,outcome,n_dec,kind,arm,cat,is_choice,is_taken,is_stepper,"
+						+ "x,y,z,dx,dy,dz,dist,sal_rel,mu1,bright,nb2,nb3,nb4,n_fil_near,d_end");
 			w.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,det,outcome,stop,points,wrong_sd,ms,n_dec,"
 					+ "trig_arc_sd,trig_why,follow_sd,n_arms,arm_cats,stepper_cat,choice_cat,final_cat,kind,margin,trusted,dec_ms,sal_ref");
 			for (int ds = 0; ds < MultiFilamentCases.DATA.length; ds++)
@@ -57,8 +70,10 @@ public class ResolverBench
 					final ArrayImg<FloatType, FloatArray> clean = c.render(0);
 					for (final double snr : snrs)
 						for (int seed = 1; seed <= (snr > 0 ? 2 : 1); seed++)
-							runImage(c, SyntheticCase.withNoise(clean, snr, (long) (snr * 1000 + seed * 17)), snr, seed, w);
+							runImage(c, SyntheticCase.withNoise(clean, snr, (long) (snr * 1000 + seed * 17)), snr, seed, w, wa);
 					w.flush();
+					if(wa != null)
+						wa.flush();
 					System.out.println(MultiFilamentCases.DATA[ds] + " " + c.name());
 				}
 			}
@@ -66,7 +81,10 @@ public class ResolverBench
 		System.out.printf(Locale.US, "done, %.0f s%n", (System.currentTimeMillis() - tStart) / 1000.0);
 	}
 
-	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w)
+	static boolean bArms = false;
+
+	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
+			final PrintWriter wa)
 	{
 		final double [] vox = c.voxel(), psf = c.psf();
 		final OneClickCore<FloatType> core = new OneClickCore<>();
@@ -78,6 +96,8 @@ public class ResolverBench
 		core.bResolve = true;
 		core.init();
 		core.setInput(img);
+		final WholeImageField<FloatType> whole = wa == null ? null
+				: new WholeImageField<>(img, new double [] {psf[0] / vox[0], psf[1] / vox[1], psf[2] / vox[2]}, MathBox.OutOfBounds.MODE, core.nThreads);
 		for (int k = 0; k < c.probes.size(); k++)
 		{
 			final Probe p = c.probes.get(k);
@@ -129,8 +149,167 @@ public class ResolverBench
 						dc.stepperArm >= 0 ? cats[dc.stepperArm] : "", choice, fin, dc.kind, dc.margin, dc.trusted ? 1 : 0, dc.ms, dc.salRef));
 			}
 			w.println(sb);
+			if(wa != null && !core.decisions.isEmpty())
+				writeArms(wa, whole, c, p, k, snr, seed, r, pts, core.decisions.get(0), core.decisions.size(), sRefOf(c, p, core.decisions.get(0)));
 		}
 		core.release();
+		if(whole != null)
+			whole.release();
+	}
+
+	/** the reference arc positions of the filaments for labelling, as in runImage **/
+	static double [] sRefOf(final MCase c, final Probe p, final FilamentResolver.Decision dc)
+	{
+		final Curve own = c.fils.get(p.fil).c;
+		final double [] ev = own.p.get(own.indexAt(p.sEvent));
+		final double [] sRef = new double[c.fils.size()];
+		for (int j = 0; j < c.fils.size(); j++)
+		{
+			final Curve f = c.fils.get(j).c;
+			sRef[j] = j == p.fil ? p.sEvent : f.s.get(MultiFilamentCases.nearest(f, ev));
+		}
+		if(p.role == Role.SINGLE)
+			sRef[p.fil] = own.s.get(MultiFilamentCases.nearest(own, dc.p0));
+		return sRef;
+	}
+
+	static final FilamentTrigger TRIG = new FilamentTrigger();
+
+	/** one row per arm of the decision dc (see the class comment); physical positions, distances in PSF SDs per axis **/
+	static void writeArms(final PrintWriter wa, final WholeImageField<FloatType> f, final MCase c, final Probe p, final int k, final double snr,
+			final int seed, final MultiFilamentBench.Result r, final List<double[]> pts, final FilamentResolver.Decision dc, final int nDec,
+			final double [] sRef)
+	{
+		final double [] vox = c.voxel(), psf = c.psf();
+		final double bg = f.background();
+		final int ownSide = p.sEvent > p.sClick ? 1 : -1;
+		//the trace's brightness: median over 4-12 SDs before the entry
+		int i0 = 0;
+		for (int i = 0; i < pts.size(); i++)
+			if(MultiFilamentCases.d2(pts.get(i), dc.p0) < MultiFilamentCases.d2(pts.get(i0), dc.p0))
+				i0 = i;
+		final ArrayList<Double> ref = new ArrayList<>();
+		double back = 0;
+		for (int i = i0; i > 0; i--)
+		{
+			back += Math.sqrt(MultiFilamentCases.d2(pts.get(i), pts.get(i - 1)));
+			if(back >= 4 * SD && back <= 12 * SD)
+				ref.add(ic(f, pts.get(i), unit(pts.get(i - 1), pts.get(i)), vox, psf, bg));
+		}
+		ref.removeIf(x -> Double.isNaN(x));
+		ref.sort(null);
+		final double icRef = ref.isEmpty() ? Double.NaN : ref.get(ref.size() / 2);
+		for (int j = 0; j < dc.arms.size(); j++)
+		{
+			final double [] a = dc.arms.get(j);
+			final double [] g = {a[0] / vox[0], a[1] / vox[1], a[2] / vox[2]};
+			final double mu1 = TRIG.mu1(f, g, vox);
+			final double br = ic(f, a, new double [] {a[3], a[4], a[5]}, vox, psf, bg) / icRef;
+			final int [] nb = new int[3];
+			for (int ir = 0; ir < 3; ir++)
+				nb[ir] = branches(f, a, 2 + ir, vox, psf, dc.salRef);
+			int nNear = 0;
+			double dEnd = Double.POSITIVE_INFINITY;
+			for (int q = 0; q < c.fils.size(); q++)
+			{
+				final Curve fc = c.fils.get(q).c;
+				if(nd(fc.p.get(MultiFilamentCases.nearest(fc, a)), a, psf) > 1.5)
+					continue;
+				nNear++;
+				dEnd = Math.min(dEnd, Math.min(nd(fc.p.get(0), a, psf), nd(fc.p.get(fc.p.size() - 1), a, psf)));
+			}
+			wa.println(String.format(Locale.US, "%s,%s,%.5f,%.5f,%s,%s,%.5f,%d,%d,%d,%s,%s,%d,%s,%d,%s,%d,%d,%d,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.2f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%.2f",
+					c.family, c.config, c.p1, c.p2, c.variant == null ? "" : c.variant, MultiFilamentCases.DATA[c.dataset], snr, seed, k, p.fil, p.role,
+					r.outcome, nDec, dc.kind, j, cat(c, p, a, sRef, ownSide), dc.choice == j ? 1 : 0, dc.arm == j ? 1 : 0, dc.stepperArm == j ? 1 : 0,
+					a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7] / dc.salRef, mu1, br, nb[0], nb[1], nb[2], nNear, Double.isInfinite(dEnd) ? -1 : dEnd));
+		}
+	}
+
+	/** orientation-corrected brightness at x (physical) for the line direction t, as the trigger's ic **/
+	static double ic(final WholeImageField<FloatType> f, final double [] x, final double [] t, final double [] vox, final double [] psf, final double bg)
+	{
+		final double i0 = f.smoothedAt(new double [] {x[0] / vox[0], x[1] / vox[1], x[2] / vox[2]}) - bg;
+		double s = 0;
+		for (int d = 0; d < 3; d++)
+			s += t[d] * t[d] / (psf[d] * psf[d]);
+		return i0 > 0 ? i0 * psf[0] * Math.sqrt(s) : Double.NaN;
+	}
+
+	/** branches leaving a sphere of radius rad SDs around x: voxels on the sphere (within 0.5 SD) with saliency >= 0.5 salRef and line
+	 * direction within 45 deg of the radius, grouped by single linkage within 1.5 SDs **/
+	static int branches(final WholeImageField<FloatType> f, final double [] x, final double rad, final double [] vox, final double [] psf, final double salRef)
+	{
+		final long [] lo = new long[3], hi = new long[3];
+		final long [] dims = new long[3];
+		f.gridInterval().dimensions(dims);
+		for (int d = 0; d < 3; d++)
+		{
+			lo[d] = Math.max(0, (long) Math.floor((x[d] - (rad + 1) * psf[d]) / vox[d]));
+			hi[d] = Math.min(dims[d] - 1, (long) Math.ceil((x[d] + (rad + 1) * psf[d]) / vox[d]));
+		}
+		final ArrayList<double[]> on = new ArrayList<>();
+		final long [] v = new long[3];
+		final double [] vec = new double[3];
+		final double cosArm = Math.cos(Math.toRadians(45));
+		for (v[2] = lo[2]; v[2] <= hi[2]; v[2]++)
+			for (v[1] = lo[1]; v[1] <= hi[1]; v[1]++)
+				for (v[0] = lo[0]; v[0] <= hi[0]; v[0]++)
+				{
+					final double [] q = {v[0] * vox[0], v[1] * vox[1], v[2] * vox[2]};
+					if(Math.abs(nd(q, x, psf) - rad) > 0.5)
+						continue;
+					final double s = f.saliencyAndVectorAtVoxel(v, vec);
+					if(!(s >= 0.5 * salRef))
+						continue;
+					final double [] ph = {vec[0] * vox[0], vec[1] * vox[1], vec[2] * vox[2]};
+					final double [] rr = {q[0] - x[0], q[1] - x[1], q[2] - x[2]};
+					final double cs = (ph[0] * rr[0] + ph[1] * rr[1] + ph[2] * rr[2])
+							/ Math.sqrt((ph[0] * ph[0] + ph[1] * ph[1] + ph[2] * ph[2]) * (rr[0] * rr[0] + rr[1] * rr[1] + rr[2] * rr[2]));
+					if(Math.abs(cs) < cosArm)
+						continue;
+					on.add(q);
+				}
+		//single linkage
+		final int [] lab = new int[on.size()];
+		Arrays.fill(lab, -1);
+		int n = 0;
+		for (int i = 0; i < on.size(); i++)
+		{
+			if(lab[i] >= 0)
+				continue;
+			final ArrayList<Integer> st = new ArrayList<>();
+			st.add(i);
+			lab[i] = n;
+			while (!st.isEmpty())
+			{
+				final int a = st.remove(st.size() - 1);
+				for (int b = 0; b < on.size(); b++)
+					if(lab[b] < 0 && nd(on.get(a), on.get(b), psf) <= 1.5)
+					{
+						lab[b] = n;
+						st.add(b);
+					}
+			}
+			n++;
+		}
+		return n;
+	}
+
+	static double nd(final double [] a, final double [] b, final double [] psf)
+	{
+		double s = 0;
+		for (int d = 0; d < 3; d++)
+			s += (a[d] - b[d]) * (a[d] - b[d]) / (psf[d] * psf[d]);
+		return Math.sqrt(s);
+	}
+
+	static double [] unit(final double [] a, final double [] b)
+	{
+		final double [] u = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+		final double n = Math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+		for (int d = 0; d < 3; d++)
+			u[d] = n > 0 ? u[d] / n : 0;
+		return u;
 	}
 
 	static String cat(final MCase c, final Probe p, final double [] q, final double [] sRef, final int ownSide)

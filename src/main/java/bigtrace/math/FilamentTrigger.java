@@ -129,7 +129,8 @@ public class FilamentTrigger
 		return arc.isEmpty() ? 0 : arc.get(arc.size() - 1);
 	}
 
-	double mu1(final LineField field, final double [] p, final double [] vs)
+	/** the largest eigenvalue of the saliency-weighted orientation tensor in a ball of BALL_SD around p (grid voxels) **/
+	public double mu1(final LineField field, final double [] p, final double [] vs)
 	{
 		final double [] sig = field.gridSigma();
 		final long [] min = new long[3], max = new long[3];
