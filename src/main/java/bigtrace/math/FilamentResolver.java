@@ -69,8 +69,8 @@ public class FilamentResolver < T extends RealType< T > >
 		public double arcTrig, arcFollow;
 		/** points of the trace when deciding (the stepper's points beyond the separation point included) **/
 		public int nPts;
-		/** entry point and heading (physical, unit) **/
-		public double [] p0, t0;
+		/** entry point and heading (physical, unit); separation point (physical) **/
+		public double [] p0, t0, pS;
 		/** the median saliency of the trace before the entry **/
 		public double salRef;
 		/** arms {x, y, z, dx, dy, dz (outward), distance (SDs), saliency}, most salient first **/
@@ -140,6 +140,7 @@ public class FilamentResolver < T extends RealType< T > >
 		dc.arcTrig = arc[iTrig];
 		dc.arcFollow = arc[iS] - arc[iT];
 		dc.p0 = pts.get(iT).clone();
+		dc.pS = pts.get(iS).clone();
 		dc.t0 = heading(pts, arc, iT, 2 * SD);
 
 		//the filament behind the start

@@ -1,0 +1,117 @@
+package bigtrace.oneclick;
+
+import java.io.File;
+import java.io.PrintWriter;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+import bigtrace.math.FilamentResolver;
+import bigtrace.math.OneClickCore;
+import bigtrace.oneclick.MultiFilamentCases.MCase;
+import bigtrace.oneclick.MultiFilamentCases.Probe;
+import net.imglib2.img.array.ArrayImg;
+import net.imglib2.img.basictypeaccess.array.FloatArray;
+import net.imglib2.type.numeric.real.FloatType;
+
+/** Example probes for figures (D0): the filaments, the trace of the tracer as it is and with the resolver, and every decision
+ * (entry, separation point, arms, where the trace continued). One JSON file per probe.
+ * Usage: ResolverExamples -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
+public class ResolverExamples
+{
+	public static void main(final String [] args) throws Exception
+	{
+		String sOut = "examples";
+		for (int i = 0; i < args.length; i++)
+		{
+			if(args[i].equals("-out"))
+			{
+				sOut = args[++i];
+				new File(sOut).mkdirs();
+				continue;
+			}
+			final String [] f = args[i].split(":", -1);
+			final int ds = Arrays.asList(MultiFilamentCases.DATA).indexOf(f[1]);
+			for (final MCase c : MultiFilamentCases.all(ds, Arrays.asList(f[2])))
+			{
+				if(!c.config.equals(f[3]) || c.p1 != Double.parseDouble(f[4]) || c.p2 != Double.parseDouble(f[5])
+						|| !(c.variant == null ? "" : c.variant).equals(f[6]))
+					continue;
+				final double snr = Double.parseDouble(f[7]);
+				final int seed = Integer.parseInt(f[8]);
+				final ArrayImg<FloatType, FloatArray> img = SyntheticCase.withNoise(c.render(0), snr, (long) (snr * 1000 + seed * 17));
+				write(new File(sOut, f[0] + ".json"), c, c.probes.get(Integer.parseInt(f[9])), img);
+				System.out.println(f[0] + ": " + c.name());
+				break;
+			}
+		}
+	}
+
+	static void write(final File file, final MCase c, final Probe p, final ArrayImg<FloatType, FloatArray> img) throws Exception
+	{
+		final double [] vox = c.voxel(), psf = c.psf();
+		final StringBuilder sb = new StringBuilder("{");
+		sb.append(String.format(Locale.US, "\"case\":\"%s\",\"dataset\":\"%s\",\"role\":\"%s\",\"fil\":%d,\"cont\":%d,\"psf\":%s,\"dims\":%s,",
+				c.name(), MultiFilamentCases.DATA[c.dataset], p.role, p.fil, p.cont, arr(psf), Arrays.toString(c.dims())));
+		sb.append("\"fils\":[");
+		for (int k = 0; k < c.fils.size(); k++)
+			sb.append(k > 0 ? "," : "").append(String.format(Locale.US, "{\"ownPath\":%b,\"p\":%s}", c.fils.get(k).ownPath, pts(c.fils.get(k).c.p, 1)));
+		sb.append("],");
+		for (int mode = 0; mode < 2; mode++)
+		{
+			final OneClickCore<FloatType> core = new OneClickCore<>();
+			for (int d = 0; d < 3; d++)
+			{
+				core.sigma[d] = psf[d] / vox[d];
+				core.voxelSize[d] = vox[d];
+			}
+			core.bResolve = mode == 1;
+			core.init();
+			core.setInput(img);
+			final MultiFilamentBench.Result r = new MultiFilamentBench.Result();
+			r.c = c;
+			r.p = p;
+			final List<double[]> tr = MultiFilamentBench.trace(core, c, p, r);
+			MultiFilamentBench.score(c, p, tr, r);
+			sb.append(String.format(Locale.US, "\"%s\":{\"outcome\":\"%s\",\"stop\":\"%s\",\"p\":%s", mode == 0 ? "base" : "res", r.outcome, r.stop, pts(tr, 1)));
+			if(mode == 1)
+			{
+				sb.append(",\"dec\":[");
+				for (int j = 0; j < core.decisions.size(); j++)
+				{
+					final FilamentResolver.Decision dc = core.decisions.get(j);
+					sb.append(j > 0 ? "," : "").append(String.format(Locale.US,
+							"{\"kind\":\"%s\",\"why\":\"%s\",\"p0\":%s,\"t0\":%s,\"pS\":%s,\"arms\":%s,\"stepper\":%d,\"choice\":%d,\"arm\":%d,\"target\":%s,\"margin\":%.2f}",
+							dc.kind, dc.why, arr(dc.p0), arr(dc.t0), arr(dc.pS), pts(dc.arms, 6), dc.stepperArm, dc.choice, dc.arm,
+							dc.target == null ? "null" : arr(dc.target), Double.isInfinite(dc.margin) ? -1 : dc.margin));
+				}
+				sb.append("]");
+			}
+			sb.append("}").append(mode == 0 ? "," : "");
+			core.release();
+		}
+		sb.append("}");
+		try (PrintWriter w = new PrintWriter(file))
+		{
+			w.println(sb);
+		}
+	}
+
+	static String arr(final double [] a)
+	{
+		final StringBuilder sb = new StringBuilder("[");
+		for (int d = 0; d < a.length; d++)
+			sb.append(d > 0 ? "," : "").append(String.format(Locale.US, "%.4f", a[d]));
+		return sb.append("]").toString();
+	}
+
+	/** points (first n coordinates of each) as a JSON array of arrays; n = 1 means 3 **/
+	static String pts(final List<double[]> P, final int n)
+	{
+		final int m = n == 1 ? 3 : n;
+		final StringBuilder sb = new StringBuilder("[");
+		for (int i = 0; i < P.size(); i++)
+			sb.append(i > 0 ? "," : "").append(arr(Arrays.copyOf(P.get(i), m)));
+		return sb.append("]").toString();
+	}
+}
