@@ -15,7 +15,8 @@ import net.imglib2.img.basictypeaccess.array.FloatArray;
 import net.imglib2.type.numeric.real.FloatType;
 
 /** Example probes for figures (D0): the filaments, the trace of the tracer as it is and with the resolver, and every decision
- * (entry, separation point, arms, where the trace continued). One JSON file per probe.
+ * (entry, separation point, arms, where the trace continued), and the maximum projection of the image along z ("mip", rows y). One JSON
+ * file per probe.
  * Usage: ResolverExamples -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
 public class ResolverExamples
 {
@@ -53,6 +54,24 @@ public class ResolverExamples
 		final StringBuilder sb = new StringBuilder("{");
 		sb.append(String.format(Locale.US, "\"case\":\"%s\",\"dataset\":\"%s\",\"role\":\"%s\",\"fil\":%d,\"cont\":%d,\"psf\":%s,\"dims\":%s,",
 				c.name(), MultiFilamentCases.DATA[c.dataset], p.role, p.fil, p.cont, arr(psf), Arrays.toString(c.dims())));
+		sb.append("\"vox\":").append(arr(vox)).append(",\"mip\":[");
+		final net.imglib2.RandomAccess<FloatType> ra = img.randomAccess();
+		for (long y = 0; y < img.dimension(1); y++)
+		{
+			sb.append(y > 0 ? ",[" : "[");
+			for (long x = 0; x < img.dimension(0); x++)
+			{
+				double mx = Double.NEGATIVE_INFINITY;
+				for (long z = 0; z < img.dimension(2); z++)
+				{
+					ra.setPosition(new long [] {x, y, z});
+					mx = Math.max(mx, ra.get().getRealDouble());
+				}
+				sb.append(x > 0 ? "," : "").append(String.format(Locale.US, "%.2f", mx));
+			}
+			sb.append("]");
+		}
+		sb.append("],");
 		sb.append("\"fils\":[");
 		for (int k = 0; k < c.fils.size(); k++)
 			sb.append(k > 0 ? "," : "").append(String.format(Locale.US, "{\"ownPath\":%b,\"p\":%s}", c.fils.get(k).ownPath, pts(c.fils.get(k).c.p, 1)));
