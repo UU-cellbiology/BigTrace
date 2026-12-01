@@ -42,7 +42,14 @@ Main code (`src/main/java/bigtrace/math`):
   tensor in a ball of 1 SIGMA; fires < 0.94), A (forward contrast 2 SIGMA ahead; > 0.20), B (orientation-corrected
   brightness against its trailing median 4–12 SIGMA back; > 1.25). Exposes mu1, A, B, ic, icRef, fired, reason.
 - `OneClickCore`: `bTrigger` (default false) runs the trigger at every accepted point; observe-only, tracing unchanged.
-  The resolver is NOT in OneClickCore yet (next step D0).
+  `bResolve` (default false, D0) resolves junctions while tracing: on a trigger (after 3 SDs) or a stall it follows the merged
+  ridge to the separation point and on out of the junction, asks `FilamentResolver`, then keeps the stepper's points, joins
+  another arm or a bridge from the entry by a cubic Hermite curve, or stops at the entry (`Stop.JUNCTION`). `step()` returns
+  the points one by one, so `OneClickTrace` is unchanged. Off: traces identical to before (all 4680 R1 traces).
+- `FilamentResolver`: the decision at one junction (arms on the tube, backward trace, joint assignment, trust the stepper,
+  bridge), ported one to one from JunctionBench + r5lib/r6/r8.py; looks at the image through `MovingBoxLineField.fixed`
+  (a field computed once over the region it needs, on the trace's grid and background). Entry offset, kink limit, curvature
+  match and the two-filament warning are not built in.
 - `MathBox` / `LineField` / `MovingBoxLineField`: the input smoothed with the tracing sigma (`enableSmoothed`, `smoothedAt`)
   and the background estimate (`background`, the mode).
 
@@ -58,6 +65,7 @@ Test benches (`src/test/java/bigtrace/oneclick`), headless:
 | `JunctionBench` | the whole junction: arms on a tube, curvature, backward trace (`-noback` off), detector sets (`-dets`), entry offset (`-eback`, `-ebacknota`), bridge candidates (`-cone`), the stepper's exit arm | R5–R6, follow-ups |
 | `ParallelBrightnessBench` | brightness of parallel-pair traces against a single filament | R7 |
 | `KinkBench` | how sharply traces turn per step and over windows | follow-up |
+| `ResolverBench` | the tracer with `bResolve` on every probe: first junction's decision (arms labelled), whole-trace outcome; `analysis/oneclick/d0/compare.py` compares with r8.py | D0 |
 
 Build and run (verified on this machine 2026-11-30; the pom's release 1.8 needs the Java 8 JDK, the default JDK 21 refuses it):
 

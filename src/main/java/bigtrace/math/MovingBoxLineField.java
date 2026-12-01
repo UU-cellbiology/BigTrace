@@ -65,8 +65,18 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 	@SuppressWarnings("rawtypes")
 	Convolution convSmooth = null;
 
+	/** a fixed box (fixed): computed once, ensure does nothing **/
+	boolean bFixed = false;
+
 	/** sigma: tracing sigma (curve thickness SD) in input voxels; bDownsample, dTargetSigma: see DownsampleGrid.computeFactors **/
 	public MovingBoxLineField(final double [] sigma, final boolean bDownsample, final double dTargetSigma, final MathBox.OutOfBounds oob_, final int nThreads_)
+	{
+		this(sigma, bDownsample, dTargetSigma, oob_, nThreads_, null);
+	}
+
+	/** fixedDims: the dimensions of a fixed box (grid voxels, see fixed), null for the moving box **/
+	MovingBoxLineField(final double [] sigma, final boolean bDownsample, final double dTargetSigma, final MathBox.OutOfBounds oob_, final int nThreads_,
+			final long [] fixedDims)
 	{
 		oob = oob_;
 		nThreads = Math.max(1, nThreads_);
@@ -78,7 +88,7 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 			sigW[d] = sigma[d] / ds[d];
 			boxHalf[d] = (long) Math.ceil(BOX_SD * sigW[d]);
 			innerHalf[d] = Math.max(1, (long) Math.ceil(INNER_SD * sigW[d]));
-			dims[d] = 2 * boxHalf[d] + 1;
+			dims[d] = fixedDims != null ? fixedDims[d] : 2 * boxHalf[d] + 1;
 		}
 		box = new MathBox(dims);
 		box.setScale(sigW);
@@ -137,10 +147,44 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 		return grid;
 	}
 
+	/** a field computed once in the box [gMin, gMax] (grid voxels, clipped to the input; null if nothing is left), the input continued
+	 * beyond its borders by the constant dBackground (the trace's own estimate). For the resolver of one-click tracing, which looks
+	 * further than the moving box. sigma, bDownsample, dTargetSigma as the trace's field, so that the grids are the same. **/
+	public static < T extends RealType< T > > MovingBoxLineField< T > fixed(final double [] sigma, final boolean bDownsample, final double dTargetSigma,
+			final MathBox.OutOfBounds oob, final int nThreads, final RandomAccessibleInterval< T > input, final long [] gMin, final long [] gMax,
+			final double dBackground)
+	{
+		final long [] ds = new long[3];
+		final double [] sk = new double[3];
+		DownsampleGrid.computeFactors(sigma, bDownsample, dTargetSigma, ds, sk);
+		final long [] min = new long[3];
+		final long [] dims = new long[3];
+		for (int d = 0; d < 3; d++)
+		{
+			min[d] = Math.max(gMin[d], DownsampleGrid.toGrid(input.min(d), ds[d]));
+			final long max = Math.min(gMax[d], DownsampleGrid.toGrid(input.max(d), ds[d]));
+			dims[d] = max - min[d] + 1;
+			if(dims[d] < 1)
+				return null;
+		}
+		final MovingBoxLineField< T > f = new MovingBoxLineField<>(sigma, bDownsample, dTargetSigma, oob, nThreads, dims);
+		f.setInput(input);
+		f.dBackground = dBackground;
+		f.inputExtended = MathBox.extend(input, oob, dBackground);
+		f.box.setMin(min);
+		f.computeBox(min);
+		f.bBoxValid = true;
+		f.bFixed = true;
+		f.release();
+		return f;
+	}
+
 	/** the box is computed around x if x is not in its inner part **/
 	@Override
 	public boolean ensure(final double [] x)
 	{
+		if(bFixed)
+			return false;
 		final long [] c = new long[3];
 		boolean bInside = bBoxValid;
 		for (int d = 0; d < 3; d++)
@@ -159,27 +203,30 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 			min[d] = Math.max(grid.min(d), Math.min(grid.max(d) - box.dims[d] + 1, c[d] - boxHalf[d]));
 		}
 		box.setMin(min);
+		if(inputExtended == null)
+		{
+			//the background (mode) is estimated once per trace, from its first box (input voxels, within the input),
+			//so the continuation beyond the image does not change while the box moves
+			dBackground = MathBox.estimateMode(Views.interval(input, Intervals.intersect(input,
+					bGrid ? availableInputInterval() : box.boxInterval())));
+			inputExtended = MathBox.extend(input, oob, dBackground);
+		}
+		computeBox(min);
+		bBoxValid = true;
+		return true;
+	}
+
+	/** computes the box at min (grid voxels; box.setMin was called) from inputExtended **/
+	void computeBox(final long [] min)
+	{
 		if(!bGrid)
 		{
-			if(inputExtended == null)
-			{
-				//the background (mode) is estimated once per trace, from its first box,
-				//so the continuation beyond the image does not change while the box moves
-				dBackground = MathBox.estimateMode(Views.interval(input, Intervals.intersect(input, box.boxInterval())));
-				inputExtended = MathBox.extend(input, oob, dBackground);
-			}
 			box.compute(inputExtended, conv, nThreads, es);
 			if(convSmooth != null)
 				box.computeSmoothed(inputExtended, convSmooth);
 		}
 		else
 		{
-			if(inputExtended == null)
-			{
-				//as above, from the first box (input voxels, within the input)
-				dBackground = MathBox.estimateMode(Views.interval(input, Intervals.intersect(input, availableInputInterval())));
-				inputExtended = MathBox.extend(input, oob, dBackground);
-			}
 			//block averages of the box and a margin for the kernels
 			final long [] gMin = new long[3];
 			final long [] gDim = new long[3];
@@ -196,8 +243,6 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 			if(convSmooth != null)
 				box.computeSmoothed(gridExtended, convSmooth);
 		}
-		bBoxValid = true;
-		return true;
 	}
 
 	/** the box in input voxels **/
