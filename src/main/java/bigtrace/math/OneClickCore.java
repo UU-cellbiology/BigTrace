@@ -112,6 +112,9 @@ public class OneClickCore < T extends RealType< T > >
 	public int nMaxJunctions = 100;
 	/** the trigger is not used within this many SDs (tracing sigma, xy) of the start of a direction or of the end of a junction **/
 	public double dTriggerStartSD = 3.0;
+	/** the image border: a stall within this many SDs (PSF, per axis) of the border of the input is a stop at the border (BORDER),
+	 * not a junction, and the trigger is not used there **/
+	public double dBorderSD = 2.0;
 
 	/** how the image is continued beyond its borders (only matters where the box reaches past them):
 	 * MODE = a constant background, the mode of the first box of the trace (FINDINGS, finding 8) **/
@@ -469,6 +472,11 @@ public class OneClickCore < T extends RealType< T > >
 			final double [] q = stepPlain();
 			if(q == null)
 			{
+				if((stopReason == Stop.NO_LINE_POINT || stopReason == Stop.DIRECTION) && hist.size() >= 2 && nearBorder(hist.get(hist.size() - 1)))
+				{
+					stopReason = Stop.BORDER;
+					return null;
+				}
 				if((stopReason == Stop.NO_LINE_POINT || stopReason == Stop.DIRECTION) && !bStallDone && hist.size() >= 2
 						&& decisions.size() < nMaxJunctions)
 				{
@@ -480,7 +488,8 @@ public class OneClickCore < T extends RealType< T > >
 			}
 			bStallDone = false;
 			final int i = hist.size() - 1;
-			if(!histWhy.get(i).isEmpty() && histArc.get(i) - histArc.get(iResume) >= dTriggerStartSD * SD && decisions.size() < nMaxJunctions)
+			if(!histWhy.get(i).isEmpty() && histArc.get(i) - histArc.get(iResume) >= dTriggerStartSD * SD && decisions.size() < nMaxJunctions
+					&& !nearBorder(hist.get(i)))
 			{
 				junction(i, histWhy.get(i));
 				continue;
@@ -653,6 +662,16 @@ public class OneClickCore < T extends RealType< T > >
 	double [] gridOf(final double [] x)
 	{
 		return field.toGrid(new double [] {x[0] / voxelSize[0], x[1] / voxelSize[1], x[2] / voxelSize[2]});
+	}
+
+	/** the grid position x lies within dBorderSD SDs (PSF, per axis) of the border of the input (axes of one voxel do not count) **/
+	boolean nearBorder(final double [] x)
+	{
+		final double [] p = field.toInput(x);
+		for (int d = 0; d < Math.min(3, input.numDimensions()); d++)
+			if(input.dimension(d) > 1 && Math.min(p[d] - input.min(d), input.max(d) - p[d]) <= dBorderSD * sigma[d])
+				return true;
+		return false;
 	}
 
 	/** the physical position of the grid position x **/

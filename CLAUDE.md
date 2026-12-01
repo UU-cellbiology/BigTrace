@@ -46,6 +46,8 @@ Main code (`src/main/java/bigtrace/math`):
   ridge to the separation point and on out of the junction, asks `FilamentResolver`, then keeps the stepper's points, joins
   another arm or a bridge from the entry by a cubic Hermite curve, or stops at the entry (`Stop.JUNCTION`). `step()` returns
   the points one by one, so `OneClickTrace` is unchanged. Off: traces identical to before (all 4680 R1 traces).
+  Border band (`dBorderSD` = 2): a stall within 2 SDs of the image border is a `BORDER` stop, not a junction, and the trigger
+  is off there (Eugene's rule; R1 SNR 3: 13 outcomes change, 8 better, none worse; `analysis/oneclick/d0/border_cmp.py`).
 - `FilamentResolver`: the decision at one junction (arms on the tube, backward trace, joint assignment, trust the stepper,
   bridge), ported one to one from JunctionBench + r5lib/r6/r8.py; looks at the image through `MovingBoxLineField.fixed`
   (a field computed once over the region it needs, on the trace's grid and background). Entry offset, kink limit, curvature
