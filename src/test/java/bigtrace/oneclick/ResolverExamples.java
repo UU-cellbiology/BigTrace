@@ -18,7 +18,9 @@ import net.imglib2.type.numeric.real.FloatType;
  * (entry, separation point, arms, where the trace continued), and the maximum projection of the image along z ("mip", rows y). One JSON
  * file per probe.
  * -dets: the trigger's detector set of the resolved trace (all, or e.g. mu1); the JSON holds "dets".
- * Usage: ResolverExamples [-dets set] -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
+ * -rtube r: the radius of the tube the arms are found on (SDs; FilamentResolver.R_TUBE); the JSON holds "rtube". The JSON also holds
+ * the maximum projection along y ("mipxz", rows z).
+ * Usage: ResolverExamples [-dets set] [-rtube r] -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
 public class ResolverExamples
 {
 	public static void main(final String [] args) throws Exception
@@ -29,6 +31,11 @@ public class ResolverExamples
 			if(args[i].equals("-dets"))
 			{
 				sDets = args[++i];
+				continue;
+			}
+			if(args[i].equals("-rtube"))
+			{
+				dRTube = Double.parseDouble(args[++i]);
 				continue;
 			}
 			if(args[i].equals("-out"))
@@ -57,11 +64,15 @@ public class ResolverExamples
 	/** the trigger's detector set of the resolved trace: all, or signals joined by + (mu1, A, B) **/
 	static String sDets = "all";
 
+	/** the tube radius of the resolved trace (SDs) **/
+	static double dRTube = new OneClickCore<FloatType>().resolver.R_TUBE;
+
 	static void write(final File file, final MCase c, final Probe p, final ArrayImg<FloatType, FloatArray> img) throws Exception
 	{
 		final double [] vox = c.voxel(), psf = c.psf();
 		final StringBuilder sb = new StringBuilder("{");
 		sb.append("\"dets\":\"" + sDets + "\",");
+		sb.append(String.format(Locale.US, "\"rtube\":%.2f,", dRTube));
 		sb.append(String.format(Locale.US, "\"case\":\"%s\",\"dataset\":\"%s\",\"role\":\"%s\",\"fil\":%d,\"cont\":%d,\"psf\":%s,\"dims\":%s,",
 				c.name(), MultiFilamentCases.DATA[c.dataset], p.role, p.fil, p.cont, arr(psf), Arrays.toString(c.dims())));
 		sb.append("\"vox\":").append(arr(vox)).append(",\"mip\":[");
@@ -73,6 +84,22 @@ public class ResolverExamples
 			{
 				double mx = Double.NEGATIVE_INFINITY;
 				for (long z = 0; z < img.dimension(2); z++)
+				{
+					ra.setPosition(new long [] {x, y, z});
+					mx = Math.max(mx, ra.get().getRealDouble());
+				}
+				sb.append(x > 0 ? "," : "").append(String.format(Locale.US, "%.2f", mx));
+			}
+			sb.append("]");
+		}
+		sb.append("],\"mipxz\":[");
+		for (long z = 0; z < img.dimension(2); z++)
+		{
+			sb.append(z > 0 ? ",[" : "[");
+			for (long x = 0; x < img.dimension(0); x++)
+			{
+				double mx = Double.NEGATIVE_INFINITY;
+				for (long y = 0; y < img.dimension(1); y++)
 				{
 					ra.setPosition(new long [] {x, y, z});
 					mx = Math.max(mx, ra.get().getRealDouble());
@@ -95,6 +122,7 @@ public class ResolverExamples
 				core.voxelSize[d] = vox[d];
 			}
 			core.bResolve = mode == 1;
+			core.resolver.R_TUBE = dRTube;
 			if(mode == 1 && !sDets.equals("all"))
 			{
 				final List<String> ds = Arrays.asList(sDets.split("\\+"));
