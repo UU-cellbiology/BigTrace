@@ -12,7 +12,7 @@ AMBIG = {'bundle joining', 'kiss curving', 'crossing bending'}
 ORDER = ['crossing xy 15-30', 'crossing xy 45-90', 'crossing z', 'crossing 1:2', 'contact ending', 'contact passing',
          'gap empty', 'gap dim', 'bundle straight', 'kiss straight', 'kiss 3SD', 'bundle joining', 'kiss curving',
          'crossing bending', 'end to end', 'single gentle', 'single tight']
-RS = ['5', '7.5', '10']
+RS = sys.argv[1:] or ['5', '7.5', '10']  # radii (folder suffixes d0/tube<r>), e.g. 5 7.5 10 12.5 15 or 10b 12.5 15
 pd.set_option('display.width', 230)
 
 def norm(df):
@@ -53,23 +53,23 @@ for snr, q in m.groupby('snr'):
     for r in RS:
         r_['single ' + r] = 100 * si['ok_' + r].mean()
     rows.append(r_)
-print('\nwhole traces (% correct; clear = without the three ambiguous situations), tube radius 5 / 7.5 / 10 SDs:')
+print('\nwhole traces (% correct; clear = without the three ambiguous situations), tube radius ' + ' / '.join(RS) + ' SDs:')
 print(pd.DataFrame(rows).set_index('SNR').T.round(1).to_string())
 
 tb = m.pivot_table(index='grp', columns='snr', values=['ok_base'] + ['ok_' + r for r in RS], aggfunc='mean')
 tb = (tb * 100).round(0)
 tb.columns = [f"{v[3:]}|{int(s)}" for v, s in tb.columns]
 tb = tb[[f'{w}|{s}' for w in ['base'] + RS for s in [0, 3, 6]]]
-print('\nby situation (% correct; base = as it is; then tube 5, 7.5, 10), SNR 0 / 3 / 6:')
+print('\nby situation (% correct; base = as it is; then tube ' + ', '.join(RS) + '), SNR 0 / 3 / 6:')
 print(tb.reindex([x for x in ORDER if x in tb.index]).to_string())
 
 for r in RS[1:]:
-    ch = m[m['ok_5'] != m['ok_' + r]]
-    print(f'\ntube {r} against 5: {len(ch)} outcomes differ; better {(ch["ok_" + r] & ~ch.ok_5).sum()}, worse {(~ch["ok_" + r] & ch.ok_5).sum()}')
+    ch = m[m['ok_' + RS[0]] != m['ok_' + r]]
+    print(f'\ntube {r} against {RS[0]}: {len(ch)} outcomes differ; better {(ch["ok_" + r] & ~ch["ok_" + RS[0]]).sum()}, worse {(~ch["ok_" + r] & ch["ok_" + RS[0]]).sum()}')
     print(pd.crosstab(ch.grp, ch['ok_' + r].map({True: 'better', False: 'worse'})).to_string())
 
 print('\nfirst decision: arms found (mean) and the own continuation among them (share of PASS/BRIDGE probes with a decision):')
-pb = m[m.role.isin(['PASS', 'BRIDGE']) & m.n_arms_5.notna()]
+pb = m[m.role.isin(['PASS', 'BRIDGE']) & m['n_arms_' + RS[0]].notna()]
 t2 = pd.DataFrame({**{f'arms {r}': pb.groupby('grp')['n_arms_' + r].mean() for r in RS},
                    **{f'own {r}': pb.groupby('grp')['own_arm_' + r].mean() for r in RS}}).round(2)
 print(t2.reindex([x for x in ORDER if x in t2.index]).to_string())
@@ -81,7 +81,7 @@ for r in RS:
           f'  all decisions per trace {q["dec_ms_sum_" + r].median():.0f} / {q["dec_ms_sum_" + r].quantile(.9):.0f};'
           f'  whole trace {q["ms_" + r].median():.0f} / {q["ms_" + r].quantile(.9):.0f};  decisions per probe {q["n_dec_" + r].mean():.2f}')
 for ds in ['A', 'D2']:
-    q = m[(m.dataset == ds) & m.dec_ms_5.notna()]
+    q = m[(m.dataset == ds) & m['dec_ms_' + RS[0]].notna()]
     print(f'  {ds}: first decision median ' + ', '.join(f'{r}: {q["dec_ms_" + r].median():.0f}' for r in RS))
 
 # arms of the first decision by where they lie, per radius
