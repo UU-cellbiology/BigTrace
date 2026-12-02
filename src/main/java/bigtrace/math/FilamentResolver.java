@@ -73,6 +73,8 @@ public class FilamentResolver < T extends RealType< T > >
 		public double [] p0, t0, pS;
 		/** the median saliency of the trace before the entry **/
 		public double salRef;
+		/** the stretch of the trace from the entry to the separation point (physical), the axis of the tube the arms are found on **/
+		public final List<double[]> stretch = new ArrayList<>();
 		/** arms {x, y, z, dx, dy, dz (outward), distance (SDs), saliency}, most salient first **/
 		public final List<double[]> arms = new ArrayList<>();
 		/** the arm the stepper left by, -1: none **/
@@ -161,6 +163,8 @@ public class FilamentResolver < T extends RealType< T > >
 
 		//the junction region: the tube around the stretch and the points of the saliency reference
 		final List<double[]> stretch = pts.subList(iT, iS + 1);
+		for (final double [] q : stretch)
+			dc.stretch.add(q.clone());
 		final double [] lo = new double[3], hi = new double[3];
 		Arrays.fill(lo, Double.POSITIVE_INFINITY);
 		Arrays.fill(hi, Double.NEGATIVE_INFINITY);

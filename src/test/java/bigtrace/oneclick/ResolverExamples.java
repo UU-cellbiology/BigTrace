@@ -17,7 +17,8 @@ import net.imglib2.type.numeric.real.FloatType;
 /** Example probes for figures (D0): the filaments, the trace of the tracer as it is and with the resolver, and every decision
  * (entry, separation point, arms, where the trace continued), and the maximum projection of the image along z ("mip", rows y). One JSON
  * file per probe.
- * Usage: ResolverExamples -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
+ * -dets: the trigger's detector set of the resolved trace (all, or e.g. mu1); the JSON holds "dets".
+ * Usage: ResolverExamples [-dets set] -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
 public class ResolverExamples
 {
 	public static void main(final String [] args) throws Exception
@@ -25,6 +26,11 @@ public class ResolverExamples
 		String sOut = "examples";
 		for (int i = 0; i < args.length; i++)
 		{
+			if(args[i].equals("-dets"))
+			{
+				sDets = args[++i];
+				continue;
+			}
 			if(args[i].equals("-out"))
 			{
 				sOut = args[++i];
@@ -48,10 +54,14 @@ public class ResolverExamples
 		}
 	}
 
+	/** the trigger's detector set of the resolved trace: all, or signals joined by + (mu1, A, B) **/
+	static String sDets = "all";
+
 	static void write(final File file, final MCase c, final Probe p, final ArrayImg<FloatType, FloatArray> img) throws Exception
 	{
 		final double [] vox = c.voxel(), psf = c.psf();
 		final StringBuilder sb = new StringBuilder("{");
+		sb.append("\"dets\":\"" + sDets + "\",");
 		sb.append(String.format(Locale.US, "\"case\":\"%s\",\"dataset\":\"%s\",\"role\":\"%s\",\"fil\":%d,\"cont\":%d,\"psf\":%s,\"dims\":%s,",
 				c.name(), MultiFilamentCases.DATA[c.dataset], p.role, p.fil, p.cont, arr(psf), Arrays.toString(c.dims())));
 		sb.append("\"vox\":").append(arr(vox)).append(",\"mip\":[");
@@ -85,6 +95,13 @@ public class ResolverExamples
 				core.voxelSize[d] = vox[d];
 			}
 			core.bResolve = mode == 1;
+			if(mode == 1 && !sDets.equals("all"))
+			{
+				final List<String> ds = Arrays.asList(sDets.split("\\+"));
+				core.trigger.bMu1 = ds.contains("mu1");
+				core.trigger.bA = ds.contains("A");
+				core.trigger.bB = ds.contains("B");
+			}
 			core.init();
 			core.setInput(img);
 			final MultiFilamentBench.Result r = new MultiFilamentBench.Result();
@@ -100,8 +117,8 @@ public class ResolverExamples
 				{
 					final FilamentResolver.Decision dc = core.decisions.get(j);
 					sb.append(j > 0 ? "," : "").append(String.format(Locale.US,
-							"{\"kind\":\"%s\",\"why\":\"%s\",\"p0\":%s,\"t0\":%s,\"pS\":%s,\"arms\":%s,\"stepper\":%d,\"choice\":%d,\"arm\":%d,\"target\":%s,\"margin\":%.2f}",
-							dc.kind, dc.why, arr(dc.p0), arr(dc.t0), arr(dc.pS), pts(dc.arms, 6), dc.stepperArm, dc.choice, dc.arm,
+							"{\"kind\":\"%s\",\"why\":\"%s\",\"p0\":%s,\"t0\":%s,\"pS\":%s,\"stretch\":%s,\"arms\":%s,\"stepper\":%d,\"choice\":%d,\"arm\":%d,\"target\":%s,\"margin\":%.2f}",
+							dc.kind, dc.why, arr(dc.p0), arr(dc.t0), arr(dc.pS), pts(dc.stretch, 1), pts(dc.arms, 6), dc.stepperArm, dc.choice, dc.arm,
 							dc.target == null ? "null" : arr(dc.target), Double.isInfinite(dc.margin) ? -1 : dc.margin));
 				}
 				sb.append("]");
