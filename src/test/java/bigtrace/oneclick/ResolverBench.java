@@ -28,8 +28,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * orientation-corrected brightness against the trace's (the brightness median 4-12 SDs before the entry), the number of
  * branches leaving spheres of 2, 3 and 4 SDs around it, and against the known filaments: how many lie within 1.5 SDs of it and the
  * distance to the nearest filament end among those.
- * -dets: the trigger's detector set (all, or e.g. mu1, A+mu1).
- * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-dets set] **/
+ * -dets: the trigger's detector set (all, or e.g. mu1, A+mu1). -rtube: the tube radius in SDs (5 by default).
+ * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-dets set] [-rtube sd] **/
 public class ResolverBench
 {
 	static final double SD = MultiFilamentCases.SD;
@@ -50,6 +50,7 @@ public class ResolverBench
 				case "-out": sOut = args[++i]; break;
 				case "-arms": bArms = true; break;
 				case "-dets": sDets = args[++i]; break;
+				case "-rtube": dRTube = Double.parseDouble(args[++i]); break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -62,7 +63,7 @@ public class ResolverBench
 				wa.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,outcome,n_dec,kind,arm,cat,is_choice,is_taken,is_stepper,"
 						+ "x,y,z,dx,dy,dz,dist,sal_rel,mu1,bright,nb2,nb3,nb4,n_fil_near,d_end");
 			w.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,det,outcome,stop,points,wrong_sd,ms,n_dec,"
-					+ "trig_arc_sd,trig_why,follow_sd,n_arms,arm_cats,stepper_cat,choice_cat,final_cat,kind,margin,trusted,dec_ms,sal_ref");
+					+ "trig_arc_sd,trig_why,follow_sd,n_arms,arm_cats,stepper_cat,choice_cat,final_cat,kind,margin,trusted,dec_ms,sal_ref,dec_ms_sum");
 			for (int ds = 0; ds < MultiFilamentCases.DATA.length; ds++)
 			{
 				if(!datas.contains(MultiFilamentCases.DATA[ds]))
@@ -86,6 +87,8 @@ public class ResolverBench
 	static boolean bArms = false;
 	/** the trigger's detector set: all, or signals joined by + (mu1, A, B) **/
 	static String sDets = "all";
+	/** the radius of the tube the arms are found on (SDs; FilamentResolver.R_TUBE) **/
+	static double dRTube = 5;
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -98,6 +101,7 @@ public class ResolverBench
 			core.voxelSize[d] = vox[d];
 		}
 		core.bResolve = true;
+		core.resolver.R_TUBE = dRTube;
 		if(!sDets.equals("all"))
 		{
 			final List<String> ds = Arrays.asList(sDets.split("\\+"));
@@ -159,6 +163,10 @@ public class ResolverBench
 						dc.why, dc.arcFollow / SD, dc.arms.size(), String.join(" ", cats),
 						dc.stepperArm >= 0 ? cats[dc.stepperArm] : "", choice, fin, dc.kind, dc.margin, dc.trusted ? 1 : 0, dc.ms, dc.salRef));
 			}
+			double msSum = 0;
+			for (final FilamentResolver.Decision d : core.decisions)
+				msSum += d.ms;
+			sb.append(String.format(Locale.US, ",%.1f", msSum));
 			w.println(sb);
 			if(wa != null && !core.decisions.isEmpty())
 				writeArms(wa, whole, c, p, k, snr, seed, r, pts, core.decisions.get(0), core.decisions.size(), sRefOf(c, p, core.decisions.get(0)));
