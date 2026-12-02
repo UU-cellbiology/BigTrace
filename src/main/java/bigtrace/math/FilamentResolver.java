@@ -95,6 +95,15 @@ public class FilamentResolver < T extends RealType< T > >
 		public boolean ambiguous;
 		/** run time, ms **/
 		public double ms;
+		/** diagnostics of a join (ARM, BRIDGE; OneClickCore.bJoinDiag, observe-only): its length (SDs), the longest stretch along it
+		 * with saliency below SAL_FRAC salRef and the share of its length below that, its lowest saliency (relative to salRef); the
+		 * stepper run on until it is 3 SDs farther from the entry than the target, or stalls: its closest approach to the target
+		 * (SDs, from the separation point on), the arc it ran beyond the separation point (SDs), and whether it stalled first **/
+		public double joinLenSD = Double.NaN, joinDarkSD = Double.NaN, joinDarkFrac = Double.NaN, joinMinSal = Double.NaN;
+		public double stepReachSD = Double.NaN, stepArcSD = Double.NaN;
+		public boolean stepStalled;
+		/** where the stepper run on ended (physical) **/
+		public double [] stepEnd;
 	}
 
 	final OneClickCore< T > core;

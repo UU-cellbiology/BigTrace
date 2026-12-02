@@ -2,6 +2,7 @@ package bigtrace.math;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.function.Predicate;
@@ -115,6 +116,9 @@ public class OneClickCore < T extends RealType< T > >
 	/** the image border: a stall within this many SDs (PSF, per axis) of the border of the input is a stop at the border (BORDER),
 	 * not a junction, and the trigger is not used there **/
 	public double dBorderSD = 2.0;
+
+	/** diagnostics of the joins (FilamentResolver.Decision.join*, step*), observe-only: the traces are unchanged **/
+	public boolean bJoinDiag = false;
 
 	/** how the image is continued beyond its borders (only matters where the box reaches past them):
 	 * MODE = a constant background, the mode of the first box of the trace (FINDINGS, finding 8) **/
@@ -584,14 +588,83 @@ public class OneClickCore < T extends RealType< T > >
 				break;
 			case ARM:
 			case BRIDGE:
+				if(bJoinDiag)
+					stepperToTarget(dc, iS, stepperStop);
 				truncate(iT + 1);
 				join(dc.t0, dc.target, dc.targetDir);
+				if(bJoinDiag)
+					joinSaliency(dc, iT + 1);
 				bStallDone = false;
 				break;
 		}
 		for (int i = nEmitted; i < hist.size(); i++)
 			out.add(field.toInput(hist.get(i)));
 		nEmitted = hist.size();
+	}
+
+	/** diagnostics (bJoinDiag): the stepper, which has left the junction or stalled, runs on until it is 3 SDs farther from the entry
+	 * than the target, or stalls; its closest approach to the target from the separation point iS on. The points are removed again by
+	 * the truncation that follows; the stop reason is kept **/
+	void stepperToTarget(final FilamentResolver.Decision dc, final int iS, final Stop stepperStop)
+	{
+		final Stop keep = stopReason;
+		final double SD = sigma[0] * voxelSize[0];
+		final double dLimit = resolver.nd(dc.p0, dc.target) + 3;
+		boolean bStalled = stepperStop != null;
+		for (int n = 0; !bStalled && n < 5000; n++)
+		{
+			if(resolver.nd(dc.p0, histPhys.get(histPhys.size() - 1)) > dLimit)
+				break;
+			if(stepPlain() == null)
+				bStalled = true;
+		}
+		double dMin = Double.POSITIVE_INFINITY;
+		for (int i = iS; i < histPhys.size(); i++)
+			dMin = Math.min(dMin, resolver.nd(histPhys.get(i), dc.target));
+		dc.stepReachSD = dMin;
+		dc.stepArcSD = (histArc.get(histArc.size() - 1) - histArc.get(iS)) / SD;
+		dc.stepStalled = bStalled;
+		dc.stepEnd = histPhys.get(histPhys.size() - 1).clone();
+		stopReason = keep;
+	}
+
+	/** diagnostics (bJoinDiag): the saliency along the joining curve (trace points from iFrom on), relative to the decision's
+	 * reference, on a field computed once over the curve **/
+	void joinSaliency(final FilamentResolver.Decision dc, final int iFrom)
+	{
+		final double [] lo = new double[3], hi = new double[3];
+		Arrays.fill(lo, Double.POSITIVE_INFINITY);
+		Arrays.fill(hi, Double.NEGATIVE_INFINITY);
+		for (int i = iFrom - 1; i < histPhys.size(); i++)
+			for (int d = 0; d < 3; d++)
+			{
+				lo[d] = Math.min(lo[d], histPhys.get(i)[d]);
+				hi[d] = Math.max(hi[d], histPhys.get(i)[d]);
+			}
+		final MovingBoxLineField< T > f = resolver.region(lo, hi, 1);
+		if(f == null)
+			return;
+		double len = 0, dark = 0, run = 0, maxRun = 0, minS = Double.POSITIVE_INFINITY;
+		for (int i = iFrom; i < histPhys.size(); i++)
+		{
+			final double s = f.saliencyAtVoxel(resolver.gridVoxel(histPhys.get(i))) / dc.salRef;
+			final double ds = resolver.nd(histPhys.get(i), histPhys.get(i - 1));
+			len += ds;
+			minS = Math.min(minS, s);
+			if(s < resolver.SAL_FRAC)
+			{
+				dark += ds;
+				run += ds;
+				maxRun = Math.max(maxRun, run);
+			}
+			else
+				run = 0;
+		}
+		f.release();
+		dc.joinLenSD = len;
+		dc.joinDarkSD = maxRun;
+		dc.joinDarkFrac = len > 0 ? dark / len : Double.NaN;
+		dc.joinMinSal = minS;
 	}
 
 	/** the trigger starts again at the current point **/

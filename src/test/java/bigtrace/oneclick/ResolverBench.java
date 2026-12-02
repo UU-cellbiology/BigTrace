@@ -29,7 +29,9 @@ import net.imglib2.type.numeric.real.FloatType;
  * branches leaving spheres of 2, 3 and 4 SDs around it, and against the known filaments: how many lie within 1.5 SDs of it and the
  * distance to the nearest filament end among those.
  * -dets: the trigger's detector set (all, or e.g. mu1, A+mu1). -rtube: the tube radius in SDs (5 by default).
- * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-dets set] [-rtube sd] **/
+ * -joins: also joins.csv, one row per join (ARM, BRIDGE decision, any of the trace) with OneClickCore.bJoinDiag (observe-only): the
+ * target's and the stepper's exit labels, the saliency along the joining curve and how close the stepper, run on, came to the target.
+ * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] **/
 public class ResolverBench
 {
 	static final double SD = MultiFilamentCases.SD;
@@ -49,6 +51,7 @@ public class ResolverBench
 				case "-snr": snrs = Arrays.stream(args[++i].split(",")).mapToDouble(Double::parseDouble).toArray(); break;
 				case "-out": sOut = args[++i]; break;
 				case "-arms": bArms = true; break;
+				case "-joins": bJoins = true; break;
 				case "-dets": sDets = args[++i]; break;
 				case "-rtube": dRTube = Double.parseDouble(args[++i]); break;
 				default: System.out.println("unknown option " + args[i]); return;
@@ -59,6 +62,12 @@ public class ResolverBench
 		try (PrintWriter w = new PrintWriter(new File(sOut, "decisions.csv"));
 				PrintWriter wa = bArms ? new PrintWriter(new File(sOut, "arms.csv")) : null)
 		{
+			if(bJoins)
+			{
+				wj = new PrintWriter(new File(sOut, "joins.csv"));
+				wj.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,outcome,n_dec,dec,why,kind,target_cat,stepper_cat,"
+						+ "target_sd,join_len_sd,join_dark_sd,join_dark_frac,join_min_sal,step_reach_sd,step_arc_sd,step_stalled,step_end_cat");
+			}
 			if(wa != null)
 				wa.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,outcome,n_dec,kind,arm,cat,is_choice,is_taken,is_stepper,"
 						+ "x,y,z,dx,dy,dz,dist,sal_rel,mu1,bright,nb2,nb3,nb4,n_fil_near,d_end");
@@ -77,14 +86,22 @@ public class ResolverBench
 					w.flush();
 					if(wa != null)
 						wa.flush();
+					if(wj != null)
+						wj.flush();
 					System.out.println(MultiFilamentCases.DATA[ds] + " " + c.name());
 				}
 			}
 		}
+		if(wj != null)
+			wj.close();
 		System.out.printf(Locale.US, "done, %.0f s%n", (System.currentTimeMillis() - tStart) / 1000.0);
 	}
 
 	static boolean bArms = false;
+
+	/** joins.csv (-joins) **/
+	static boolean bJoins = false;
+	static PrintWriter wj;
 	/** the trigger's detector set: all, or signals joined by + (mu1, A, B) **/
 	static String sDets = "all";
 	/** the radius of the tube the arms are found on (SDs; FilamentResolver.R_TUBE) **/
@@ -102,6 +119,7 @@ public class ResolverBench
 		}
 		core.bResolve = true;
 		core.resolver.R_TUBE = dRTube;
+		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{
 			final List<String> ds = Arrays.asList(sDets.split("\\+"));
@@ -168,6 +186,8 @@ public class ResolverBench
 				msSum += d.ms;
 			sb.append(String.format(Locale.US, ",%.1f", msSum));
 			w.println(sb);
+			if(wj != null)
+				writeJoins(c, p, k, snr, seed, r, core.decisions);
 			if(wa != null && !core.decisions.isEmpty())
 				writeArms(wa, whole, c, p, k, snr, seed, r, pts, core.decisions.get(0), core.decisions.size(), sRefOf(c, p, core.decisions.get(0)));
 		}
@@ -190,6 +210,27 @@ public class ResolverBench
 		if(p.role == Role.SINGLE)
 			sRef[p.fil] = own.s.get(MultiFilamentCases.nearest(own, dc.p0));
 		return sRef;
+	}
+
+	/** one row per join (ARM, BRIDGE) of the trace (see the class comment); distances in PSF SDs per axis **/
+	static void writeJoins(final MCase c, final Probe p, final int k, final double snr, final int seed, final MultiFilamentBench.Result r,
+			final List<FilamentResolver.Decision> decs)
+	{
+		final int ownSide = p.sEvent > p.sClick ? 1 : -1;
+		for (int j = 0; j < decs.size(); j++)
+		{
+			final FilamentResolver.Decision dc = decs.get(j);
+			if(dc.kind != FilamentResolver.Decision.Kind.ARM && dc.kind != FilamentResolver.Decision.Kind.BRIDGE)
+				continue;
+			final double [] sRef = sRefOf(c, p, dc);
+			final double [] tq = dc.kind == FilamentResolver.Decision.Kind.BRIDGE ? dc.bridge : dc.arms.get(dc.arm);
+			wj.println(String.format(Locale.US, "%s,%s,%.5f,%.5f,%s,%s,%.5f,%d,%d,%d,%s,%s,%d,%d,%s,%s,%s,%s,%.2f,%.2f,%.2f,%.3f,%.3f,%.2f,%.2f,%d,%s",
+					c.family, c.config, c.p1, c.p2, c.variant == null ? "" : c.variant, MultiFilamentCases.DATA[c.dataset], snr, seed, k, p.fil,
+					p.role, r.outcome, decs.size(), j, dc.why, dc.kind, cat(c, p, tq, sRef, ownSide),
+					dc.stepperArm >= 0 ? cat(c, p, dc.arms.get(dc.stepperArm), sRef, ownSide) : "", nd(dc.p0, dc.target, c.psf()),
+					dc.joinLenSD, dc.joinDarkSD, dc.joinDarkFrac, dc.joinMinSal, dc.stepReachSD, dc.stepArcSD, dc.stepStalled ? 1 : 0,
+					dc.stepEnd == null ? "" : cat(c, p, dc.stepEnd, sRef, ownSide)));
+		}
 	}
 
 	static final FilamentTrigger TRIG = new FilamentTrigger();
