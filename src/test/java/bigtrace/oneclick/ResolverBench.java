@@ -28,7 +28,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * orientation-corrected brightness against the trace's (the brightness median 4-12 SDs before the entry), the number of
  * branches leaving spheres of 2, 3 and 4 SDs around it, and against the known filaments: how many lie within 1.5 SDs of it and the
  * distance to the nearest filament end among those.
- * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] **/
+ * -dets: the trigger's detector set (all, or e.g. mu1, A+mu1).
+ * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-dets set] **/
 public class ResolverBench
 {
 	static final double SD = MultiFilamentCases.SD;
@@ -48,6 +49,7 @@ public class ResolverBench
 				case "-snr": snrs = Arrays.stream(args[++i].split(",")).mapToDouble(Double::parseDouble).toArray(); break;
 				case "-out": sOut = args[++i]; break;
 				case "-arms": bArms = true; break;
+				case "-dets": sDets = args[++i]; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -82,6 +84,8 @@ public class ResolverBench
 	}
 
 	static boolean bArms = false;
+	/** the trigger's detector set: all, or signals joined by + (mu1, A, B) **/
+	static String sDets = "all";
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -94,6 +98,13 @@ public class ResolverBench
 			core.voxelSize[d] = vox[d];
 		}
 		core.bResolve = true;
+		if(!sDets.equals("all"))
+		{
+			final List<String> ds = Arrays.asList(sDets.split("\\+"));
+			core.trigger.bMu1 = ds.contains("mu1");
+			core.trigger.bA = ds.contains("A");
+			core.trigger.bB = ds.contains("B");
+		}
 		core.init();
 		core.setInput(img);
 		final WholeImageField<FloatType> whole = wa == null ? null

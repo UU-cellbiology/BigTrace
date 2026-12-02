@@ -28,6 +28,8 @@ public class FilamentTrigger
 	public double REF_FROM_SD = 4.0;
 	public double REF_TO_SD = 12.0;
 	public double SAL_FRAC = 0.3;
+	/** which signals may fire (the detector set; all three by default); the values are computed either way **/
+	public boolean bMu1 = true, bA = true, bB = true;
 
 	/** last values (NaN where not available) **/
 	public double mu1 = Double.NaN, A = Double.NaN, B = Double.NaN;
@@ -113,11 +115,11 @@ public class FilamentTrigger
 		arc.add(a);
 		icHist.add(icNow);
 		final StringBuilder r = new StringBuilder();
-		if(mu1 < MU1_MAX)
+		if(bMu1 && mu1 < MU1_MAX)
 			r.append("mu1");
-		if(A > A_MIN)
+		if(bA && A > A_MIN)
 			r.append(r.length() > 0 ? "+A" : "A");
-		if(B > B_MIN)
+		if(bB && B > B_MIN)
 			r.append(r.length() > 0 ? "+B" : "B");
 		reason = r.toString();
 		fired = r.length() > 0;
