@@ -645,9 +645,12 @@ public class OneClickCore < T extends RealType< T > >
 		if(f == null)
 			return;
 		double len = 0, dark = 0, run = 0, maxRun = 0, minS = Double.POSITIVE_INFINITY;
+		dc.joinSal = new double[histPhys.size() - iFrom];
 		for (int i = iFrom; i < histPhys.size(); i++)
 		{
 			final double s = f.saliencyAtVoxel(resolver.gridVoxel(histPhys.get(i))) / dc.salRef;
+			dc.joinPts.add(histPhys.get(i).clone());
+			dc.joinSal[i - iFrom] = s;
 			final double ds = resolver.nd(histPhys.get(i), histPhys.get(i - 1));
 			len += ds;
 			minS = Math.min(minS, s);

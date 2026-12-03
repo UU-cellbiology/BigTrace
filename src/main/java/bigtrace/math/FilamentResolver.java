@@ -104,6 +104,9 @@ public class FilamentResolver < T extends RealType< T > >
 		public boolean stepStalled;
 		/** where the stepper run on ended (physical) **/
 		public double [] stepEnd;
+		/** the joining curve's points (physical) and their saliency relative to salRef (bJoinDiag) **/
+		public final List<double[]> joinPts = new ArrayList<>();
+		public double [] joinSal;
 	}
 
 	final OneClickCore< T > core;

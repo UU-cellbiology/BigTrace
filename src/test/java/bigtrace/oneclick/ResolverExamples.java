@@ -10,6 +10,7 @@ import bigtrace.math.FilamentResolver;
 import bigtrace.math.OneClickCore;
 import bigtrace.oneclick.MultiFilamentCases.MCase;
 import bigtrace.oneclick.MultiFilamentCases.Probe;
+import bigtrace.oneclick.MultiFilamentCases.Role;
 import net.imglib2.img.array.ArrayImg;
 import net.imglib2.img.basictypeaccess.array.FloatArray;
 import net.imglib2.type.numeric.real.FloatType;
@@ -19,7 +20,9 @@ import net.imglib2.type.numeric.real.FloatType;
  * file per probe.
  * -dets: the trigger's detector set of the resolved trace (all, or e.g. mu1); the JSON holds "dets".
  * -rtube r: the radius of the tube the arms are found on (SDs; FilamentResolver.R_TUBE); the JSON holds "rtube". The JSON also holds
- * the maximum projection along y ("mipxz", rows z).
+ * The probes of the image before this one are traced first on the same core, as in the benches (the background estimate comes from the
+ * first trace after setInput). The JSON also holds the maximum projection along y ("mipxz", rows z), and for every join its points, their saliency relative to the trace's reference
+ * and the longest dark stretch (OneClickCore.bJoinDiag, observe-only).
  * Usage: ResolverExamples [-dets set] [-rtube r] -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
 public class ResolverExamples
 {
@@ -123,6 +126,7 @@ public class ResolverExamples
 			}
 			core.bResolve = mode == 1;
 			core.resolver.R_TUBE = dRTube;
+			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))
 			{
 				final List<String> ds = Arrays.asList(sDets.split("\\+"));
@@ -132,6 +136,16 @@ public class ResolverExamples
 			}
 			core.init();
 			core.setInput(img);
+			//as the benches: one core per image, the probes before this one traced first (the background is estimated from the first
+			//box of the first trace after setInput); MultiFilamentBench traces every probe, ResolverBench skips PARALLEL ones
+			for (int k = 0; k < c.probes.indexOf(p); k++)
+				if(mode == 0 || c.probes.get(k).role != Role.PARALLEL)
+				{
+					final MultiFilamentBench.Result r0 = new MultiFilamentBench.Result();
+					r0.c = c;
+					r0.p = c.probes.get(k);
+					MultiFilamentBench.trace(core, c, c.probes.get(k), r0);
+				}
 			final MultiFilamentBench.Result r = new MultiFilamentBench.Result();
 			r.c = c;
 			r.p = p;
@@ -148,6 +162,12 @@ public class ResolverExamples
 							"{\"kind\":\"%s\",\"why\":\"%s\",\"p0\":%s,\"t0\":%s,\"pS\":%s,\"stretch\":%s,\"arms\":%s,\"stepper\":%d,\"choice\":%d,\"arm\":%d,\"target\":%s,\"margin\":%.2f}",
 							dc.kind, dc.why, arr(dc.p0), arr(dc.t0), arr(dc.pS), pts(dc.stretch, 1), pts(dc.arms, 6), dc.stepperArm, dc.choice, dc.arm,
 							dc.target == null ? "null" : arr(dc.target), Double.isInfinite(dc.margin) ? -1 : dc.margin));
+					if(dc.joinSal != null)
+					{
+						sb.setLength(sb.length() - 1);
+						sb.append(String.format(Locale.US, ",\"joinPts\":%s,\"joinSal\":%s,\"joinDark\":%.2f,\"stepReach\":%.2f}",
+								pts(dc.joinPts, 1), arr(dc.joinSal), dc.joinDarkSD, dc.stepReachSD));
+					}
 				}
 				sb.append("]");
 			}
