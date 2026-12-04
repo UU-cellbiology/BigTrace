@@ -36,7 +36,9 @@ import net.imglib2.type.numeric.real.FloatType;
  * (wrong trace, in SDs), the stop reason, the end position (END, SINGLE) and the run time.
  * <p>
  * Usage: MultiFilamentBench [-family crossing,contact,parallel,bundle,kiss,gap,single] [-data A,D2] [-snr 0,3] [-seeds 2]
- * [-puncta] [-trigger] [-quick] [-out dir]
+ * [-puncta] [-trigger] [-quick] [-perclick] [-out dir]
+ * -perclick: the input is set again before every probe, as one-click tracing does on every click (OneClickTrace.runTracing), so
+ * the background estimate comes from the probe's own first box; without it, from the first probe of the image.
  * <ul>
  * <li>defaults: all families, A and D2, noise-free and SNR 3 (seeds 1, 2), continuous filaments;</li>
  * <li>-puncta: also every filament as puncta 3 PSF SDs apart;</li>
@@ -105,6 +107,7 @@ public class MultiFilamentBench
 				case "-snr": snrs = Arrays.stream(args[++i].split(",")).mapToDouble(Double::parseDouble).toArray(); break;
 				case "-seeds": nSeeds = Integer.parseInt(args[++i]); break;
 				case "-puncta": bPuncta = true; break;
+				case "-perclick": bPerClick = true; break;
 				case "-trigger": bTrig = true; break;
 				case "-quick": datas = Arrays.asList("A"); snrs = new double [] {0}; break;
 				case "-out": sOut = args[++i]; break;
@@ -157,6 +160,9 @@ public class MultiFilamentBench
 			}
 	}
 
+	/** the input set again before every probe (-perclick) **/
+	static boolean bPerClick = false;
+
 	/** traces every probe of case c in one image **/
 	public static List<Result> runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double spacing, final double snr, final int seed,
 			final boolean bTrig)
@@ -183,6 +189,8 @@ public class MultiFilamentBench
 			r.spacing = spacing;
 			r.snr = snr;
 			r.seed = seed;
+			if(bPerClick)
+				core.setInput(img);
 			final long tStart = System.nanoTime();
 			final List<double[]> pts = trace(core, c, p, r);
 			r.millis = (System.nanoTime() - tStart) / 1e6;

@@ -21,7 +21,7 @@ import net.imglib2.type.numeric.real.FloatType;
  * -dets: the trigger's detector set of the resolved trace (all, or e.g. mu1); the JSON holds "dets".
  * -rtube r: the radius of the tube the arms are found on (SDs; FilamentResolver.R_TUBE); the JSON holds "rtube". The JSON also holds
  * The probes of the image before this one are traced first on the same core, as in the benches (the background estimate comes from the
- * first trace after setInput). The JSON also holds the maximum projection along y ("mipxz", rows z), and for every join its points, their saliency relative to the trace's reference
+ * first trace after setInput); -perclick: not (the probe alone, as one click). The JSON also holds the maximum projection along y ("mipxz", rows z), and for every join its points, their saliency relative to the trace's reference
  * and the longest dark stretch (OneClickCore.bJoinDiag, observe-only).
  * Usage: ResolverExamples [-dets set] [-rtube r] -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
 public class ResolverExamples
@@ -34,6 +34,11 @@ public class ResolverExamples
 			if(args[i].equals("-dets"))
 			{
 				sDets = args[++i];
+				continue;
+			}
+			if(args[i].equals("-perclick"))
+			{
+				MultiFilamentBench.bPerClick = true;
 				continue;
 			}
 			if(args[i].equals("-rtube"))
@@ -138,7 +143,7 @@ public class ResolverExamples
 			core.setInput(img);
 			//as the benches: one core per image, the probes before this one traced first (the background is estimated from the first
 			//box of the first trace after setInput); MultiFilamentBench traces every probe, ResolverBench skips PARALLEL ones
-			for (int k = 0; k < c.probes.indexOf(p); k++)
+			for (int k = 0; !MultiFilamentBench.bPerClick && k < c.probes.indexOf(p); k++)
 				if(mode == 0 || c.probes.get(k).role != Role.PARALLEL)
 				{
 					final MultiFilamentBench.Result r0 = new MultiFilamentBench.Result();

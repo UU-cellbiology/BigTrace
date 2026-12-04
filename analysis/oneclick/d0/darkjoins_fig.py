@@ -15,7 +15,7 @@ OWN, OTHER, DARK = '#257de0', '#f47230', '#d62728'
 plt.rcParams.update({'font.size': 7, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.linewidth': 0.6,
                      'xtick.major.width': 0.6, 'ytick.major.width': 0.6, 'xtick.major.size': 2, 'ytick.major.size': 2})
 # name, decision shown, title (situation; the tracer as it is; what the join does)
-PANELS = [('a', 1, 'Crossing 45 deg, other 0.5x\nSNR 3; join onto noise'),
+PANELS = [('a', 1, 'Crossing 45 deg, own 0.5x\nSNR 3; join onto noise'),
           ('b', 0, 'Passing in z, 30 deg, 4 SDs\nSNR 3; join onto the other'),
           ('c', 0, 'Contact ending, 15 deg\nSNR 3; join onto the other'),
           ('d', 1, 'Contact passing, 15 deg\nSNR 6; join onto the other'),

@@ -31,7 +31,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * -dets: the trigger's detector set (all, or e.g. mu1, A+mu1). -rtube: the tube radius in SDs (5 by default).
  * -joins: also joins.csv, one row per join (ARM, BRIDGE decision, any of the trace) with OneClickCore.bJoinDiag (observe-only): the
  * target's and the stepper's exit labels, the saliency along the joining curve and how close the stepper, run on, came to the target.
- * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] **/
+ * -perclick: the input is set again before every probe, as one-click tracing does on every click (see MultiFilamentBench).
+ * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] **/
 public class ResolverBench
 {
 	static final double SD = MultiFilamentCases.SD;
@@ -52,6 +53,7 @@ public class ResolverBench
 				case "-out": sOut = args[++i]; break;
 				case "-arms": bArms = true; break;
 				case "-joins": bJoins = true; break;
+				case "-perclick": MultiFilamentBench.bPerClick = true; break;
 				case "-dets": sDets = args[++i]; break;
 				case "-rtube": dRTube = Double.parseDouble(args[++i]); break;
 				default: System.out.println("unknown option " + args[i]); return;
@@ -139,6 +141,8 @@ public class ResolverBench
 			final MultiFilamentBench.Result r = new MultiFilamentBench.Result();
 			r.c = c;
 			r.p = p;
+			if(MultiFilamentBench.bPerClick)
+				core.setInput(img);
 			final long t0 = System.nanoTime();
 			final List<double[]> pts = MultiFilamentBench.trace(core, c, p, r);
 			final double ms = (System.nanoTime() - t0) / 1e6;
