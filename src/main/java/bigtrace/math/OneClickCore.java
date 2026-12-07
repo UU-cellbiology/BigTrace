@@ -1,9 +1,6 @@
 package bigtrace.math;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -108,7 +105,7 @@ public class OneClickCore < T extends RealType< T > >
 	public boolean bResolve = false;
 	public final FilamentResolver< T > resolver = new FilamentResolver<>(this);
 	/** the resolver's decisions in the current direction (since begin) **/
-	public final ArrayList<FilamentResolver.Decision> decisions = new ArrayList<>();
+	public final ArrayList<JunctionDecision> decisions = new ArrayList<>();
 	/** at most this many junctions per direction **/
 	public int nMaxJunctions = 100;
 	/** the trigger is not used within this many SDs (tracing sigma, xy) of the start of a direction or of the end of a junction **/
@@ -117,7 +114,7 @@ public class OneClickCore < T extends RealType< T > >
 	 * not a junction, and the trigger is not used there **/
 	public double dBorderSD = 2.0;
 
-	/** diagnostics of the joins (FilamentResolver.Decision.join*, step*), observe-only: the traces are unchanged **/
+	/** diagnostics of the joins (JunctionDecision.join*, step*), observe-only: the traces are unchanged **/
 	public boolean bJoinDiag = false;
 
 	/** how the image is continued beyond its borders (only matters where the box reaches past them):
@@ -151,29 +148,14 @@ public class OneClickCore < T extends RealType< T > >
 	@SuppressWarnings( { "unchecked", "rawtypes" } )
 	final List<int[]> [] neighborsArr = new ArrayList[27];
 
-	/** traced points (working voxels) in a spatial hash (rounded positions) for the self-intersection test **/
-	final HashMap<Long, ArrayList<double[]>> traced = new HashMap<>();
+	/** traced points (working voxels) for the self-intersection test **/
+	final TracedPoints traced = new TracedPoints();
 
 	/** neighbour sets filled **/
 	boolean bNeighbors = false;
 
-	/** with bResolve, the trace of the current direction (since begin): positions (working voxels) and physical, arc length (physical),
-	 * trigger signals {mu1, A, ic, icRef} (NaN on joining curves), trigger reasons ("" not fired) **/
-	final ArrayList<double[]> hist = new ArrayList<>();
-	final ArrayList<double[]> histPhys = new ArrayList<>();
-	final ArrayList<Double> histArc = new ArrayList<>();
-	final ArrayList<double[]> histSig = new ArrayList<>();
-	final ArrayList<String> histWhy = new ArrayList<>();
-	/** points of hist returned by step already (the start counts) **/
-	int nEmitted = 0;
-	/** the trigger counts from this point of hist on (the start, or the end of a junction) **/
-	int iResume = 0;
-	/** the direction ended at a junction **/
-	boolean bJunctionStop = false;
-	/** the stall at the current end was resolved already **/
-	boolean bStallDone = false;
-	/** points still to be returned by step (input voxels) **/
-	final ArrayDeque<double[]> out = new ArrayDeque<>();
+	/** stepping with junctions resolved (bResolve) **/
+	final JunctionStepper< T > junctions = new JunctionStepper<>(this);
 
 	/** result of linePoint **/
 	public static class LinePoint
@@ -385,26 +367,7 @@ public class OneClickCore < T extends RealType< T > >
 	/** adds a traced point (input voxels) for the self-intersection test **/
 	public void addTracePoint(final double [] x)
 	{
-		addTracePointW(field.toGrid(x));
-	}
-
-	void addTracePointW(final double [] x)
-	{
-		traced.computeIfAbsent( packKey(Math.round(x[0]), Math.round(x[1]), Math.round(x[2])), k -> new ArrayList<>() ).add( x.clone() );
-	}
-
-	/** removes one traced point equal to x (working voxels) **/
-	void removeTracePointW(final double [] x)
-	{
-		final ArrayList<double[]> cell = traced.get( packKey(Math.round(x[0]), Math.round(x[1]), Math.round(x[2])) );
-		if(cell == null)
-			return;
-		for (int k = cell.size() - 1; k >= 0; k--)
-			if(java.util.Arrays.equals(cell.get(k), x))
-			{
-				cell.remove(k);
-				return;
-			}
+		traced.add(field.toGrid(x));
 	}
 
 	/** tracing continues from x (voxels) along the direction direction (physical); x is added to the traced points **/
@@ -413,7 +376,7 @@ public class OneClickCore < T extends RealType< T > >
 		System.arraycopy(field.toGrid(x), 0, pos, 0, 3);
 		System.arraycopy(direction, 0, dir, 0, 3);
 		LinAlgHelpers.normalize(dir);
-		addTracePointW(pos);
+		traced.add(pos);
 		stopReason = Stop.NONE;
 		if(bTrigger || bResolve)
 		{
@@ -421,21 +384,7 @@ public class OneClickCore < T extends RealType< T > >
 			observeTrigger();
 		}
 		if(bResolve)
-		{
-			hist.clear();
-			histPhys.clear();
-			histArc.clear();
-			histSig.clear();
-			histWhy.clear();
-			decisions.clear();
-			out.clear();
-			record();
-			nEmitted = 1;
-			iResume = 0;
-			bJunctionStop = false;
-			bStallDone = false;
-			resolver.newDirection();
-		}
+			junctions.begin();
 	}
 
 	/** the trigger signals at the current point **/
@@ -461,293 +410,16 @@ public class OneClickCore < T extends RealType< T > >
 	}
 
 	/** the next point of the trace (voxels, also added to the traced points), or null (stopReason). Without bResolve Steger's linking
-	 * step (stepPlain); with it, junctions are resolved on the way (junction) and their points returned one by one **/
+	 * step (stepPlain); with it, junctions are resolved on the way (JunctionStepper) and their points returned one by one **/
 	public double [] step()
 	{
-		if(!bResolve)
-			return stepPlain();
-		final double SD = sigma[0] * voxelSize[0];
-		while (true)
-		{
-			if(!out.isEmpty())
-				return out.poll();
-			if(bJunctionStop)
-				return null;
-			final double [] q = stepPlain();
-			if(q == null)
-			{
-				if((stopReason == Stop.NO_LINE_POINT || stopReason == Stop.DIRECTION) && hist.size() >= 2 && nearBorder(hist.get(hist.size() - 1)))
-				{
-					stopReason = Stop.BORDER;
-					return null;
-				}
-				if((stopReason == Stop.NO_LINE_POINT || stopReason == Stop.DIRECTION) && !bStallDone && hist.size() >= 2
-						&& decisions.size() < nMaxJunctions)
-				{
-					bStallDone = true;
-					junction(hist.size() - 1, "stall");
-					continue;
-				}
-				return null;
-			}
-			bStallDone = false;
-			final int i = hist.size() - 1;
-			if(!histWhy.get(i).isEmpty() && histArc.get(i) - histArc.get(iResume) >= dTriggerStartSD * SD && decisions.size() < nMaxJunctions
-					&& !nearBorder(hist.get(i)))
-			{
-				junction(i, histWhy.get(i));
-				continue;
-			}
-			nEmitted = hist.size();
-			return q;
-		}
-	}
-
-	/** a junction at the trace point iTrig (the trigger fired there, or "stall": the trace ends there): follows the merged ridge to the
-	 * separation point (the first point from which, for 2 SDs, mu1 and A are quiet and the corrected brightness is below B_MIN times its
-	 * reference at the trigger) and on until the trace leaves the junction, then applies the resolver's decision (the points to return
-	 * go to out) **/
-	void junction(final int iTrig, final String why)
-	{
-		final double SD = sigma[0] * voxelSize[0];
-		final boolean bStall = why.equals("stall");
-		final Stop stallReason = stopReason;
-		final int iT = iTrig;
-		int iS = -1;
-		Stop stepperStop = bStall ? stopReason : null;
-		if(bStall)
-			iS = hist.size() - 1;
-		else
-		{
-			//the brightness reference at the trigger: the trailing median there, else the median before it
-			double refT = histSig.get(iTrig)[3];
-			if(Double.isNaN(refT))
-			{
-				final ArrayList<Double> b = new ArrayList<>();
-				for (int i = 0; i < iTrig; i++)
-					if(!Double.isNaN(histSig.get(i)[2]))
-						b.add(histSig.get(i)[2]);
-				b.sort(null);
-				refT = b.isEmpty() ? Double.NaN : b.get(b.size() / 2);
-			}
-			int k = iTrig + 1;
-			int iq = -1;
-			while (iS < 0)
-			{
-				//a quiet run from iq counts once the next point (quiet or not) is 2 SDs on (as ExitSearchBench.separation)
-				for (; k < hist.size() && iS < 0; k++)
-				{
-					if(iq >= 0 && histArc.get(k) - histArc.get(iq) >= 2 * SD)
-					{
-						iS = iq;
-						break;
-					}
-					final double [] g = histSig.get(k);
-					final boolean bQuiet = !(g[0] < trigger.MU1_MAX) && !(g[1] > trigger.A_MIN) && !(g[2] / refT > trigger.B_MIN);
-					if(!bQuiet)
-						iq = -1;
-					else if(iq < 0)
-						iq = k;
-				}
-				if(iS >= 0)
-					break;
-				if(stepPlain() == null)
-				{
-					stepperStop = stopReason;
-					iS = iq >= 0 ? iq : hist.size() - 1;
-				}
-			}
-			//on until the trace leaves the junction: the stepper's own way out
-			int nExtra = 0;
-			while (stepperStop == null && nExtra++ < 1000)
-			{
-				final double [] p = histPhys.get(histPhys.size() - 1);
-				double dMin = Double.POSITIVE_INFINITY;
-				for (int i = iT; i <= iS; i++)
-					dMin = Math.min(dMin, resolver.nd(p, histPhys.get(i)));
-				if(dMin > resolver.R_TUBE + resolver.STEPPER_SD + 1)
-					break;
-				if(stepPlain() == null)
-					stepperStop = stopReason;
-			}
-		}
-		final FilamentResolver.Decision dc = resolver.resolve(histPhys, iTrig, iT, iS, why);
-		decisions.add(dc);
-		switch (dc.kind)
-		{
-			case KEEP:
-				//the stepper's points stand; its stop too (the next step stops again, and the stall is resolved then)
-				if(stepperStop != null)
-					stopReason = stepperStop;
-				resumeTrigger();
-				break;
-			case STOP:
-				truncate(iT + 1);
-				bJunctionStop = true;
-				stopReason = bStall ? stallReason : Stop.JUNCTION;
-				break;
-			case ARM:
-			case BRIDGE:
-				if(bJoinDiag)
-					stepperToTarget(dc, iS, stepperStop);
-				truncate(iT + 1);
-				join(dc.t0, dc.target, dc.targetDir);
-				if(bJoinDiag)
-					joinSaliency(dc, iT + 1);
-				bStallDone = false;
-				break;
-		}
-		for (int i = nEmitted; i < hist.size(); i++)
-			out.add(field.toInput(hist.get(i)));
-		nEmitted = hist.size();
-	}
-
-	/** diagnostics (bJoinDiag): the stepper, which has left the junction or stalled, runs on until it is 3 SDs farther from the entry
-	 * than the target, or stalls; its closest approach to the target from the separation point iS on. The points are removed again by
-	 * the truncation that follows; the stop reason is kept **/
-	void stepperToTarget(final FilamentResolver.Decision dc, final int iS, final Stop stepperStop)
-	{
-		final Stop keep = stopReason;
-		final double SD = sigma[0] * voxelSize[0];
-		final double dLimit = resolver.nd(dc.p0, dc.target) + 3;
-		boolean bStalled = stepperStop != null;
-		for (int n = 0; !bStalled && n < 5000; n++)
-		{
-			if(resolver.nd(dc.p0, histPhys.get(histPhys.size() - 1)) > dLimit)
-				break;
-			if(stepPlain() == null)
-				bStalled = true;
-		}
-		double dMin = Double.POSITIVE_INFINITY;
-		for (int i = iS; i < histPhys.size(); i++)
-			dMin = Math.min(dMin, resolver.nd(histPhys.get(i), dc.target));
-		dc.stepReachSD = dMin;
-		dc.stepArcSD = (histArc.get(histArc.size() - 1) - histArc.get(iS)) / SD;
-		dc.stepStalled = bStalled;
-		dc.stepEnd = histPhys.get(histPhys.size() - 1).clone();
-		stopReason = keep;
-	}
-
-	/** diagnostics (bJoinDiag): the saliency along the joining curve (trace points from iFrom on), relative to the decision's
-	 * reference, on a field computed once over the curve **/
-	void joinSaliency(final FilamentResolver.Decision dc, final int iFrom)
-	{
-		final double [] lo = new double[3], hi = new double[3];
-		Arrays.fill(lo, Double.POSITIVE_INFINITY);
-		Arrays.fill(hi, Double.NEGATIVE_INFINITY);
-		for (int i = iFrom - 1; i < histPhys.size(); i++)
-			for (int d = 0; d < 3; d++)
-			{
-				lo[d] = Math.min(lo[d], histPhys.get(i)[d]);
-				hi[d] = Math.max(hi[d], histPhys.get(i)[d]);
-			}
-		final MovingBoxLineField< T > f = resolver.region(lo, hi, 1);
-		if(f == null)
-			return;
-		double len = 0, dark = 0, run = 0, maxRun = 0, minS = Double.POSITIVE_INFINITY;
-		dc.joinSal = new double[histPhys.size() - iFrom];
-		for (int i = iFrom; i < histPhys.size(); i++)
-		{
-			final double s = f.saliencyAtVoxel(resolver.gridVoxel(histPhys.get(i))) / dc.salRef;
-			dc.joinPts.add(histPhys.get(i).clone());
-			dc.joinSal[i - iFrom] = s;
-			final double ds = resolver.nd(histPhys.get(i), histPhys.get(i - 1));
-			len += ds;
-			minS = Math.min(minS, s);
-			if(s < resolver.SAL_FRAC)
-			{
-				dark += ds;
-				run += ds;
-				maxRun = Math.max(maxRun, run);
-			}
-			else
-				run = 0;
-		}
-		f.release();
-		dc.joinLenSD = len;
-		dc.joinDarkSD = maxRun;
-		dc.joinDarkFrac = len > 0 ? dark / len : Double.NaN;
-		dc.joinMinSal = minS;
-	}
-
-	/** the trigger starts again at the current point **/
-	void resumeTrigger()
-	{
-		trigger.reset();
-		observeTrigger();
-		iResume = hist.size() - 1;
-	}
-
-	/** removes the points from index i on from the trace of the direction (and the traced points); the last point left is the current one **/
-	void truncate(final int i)
-	{
-		while (hist.size() > i)
-		{
-			final int k = hist.size() - 1;
-			removeTracePointW(hist.get(k));
-			hist.remove(k);
-			histPhys.remove(k);
-			histArc.remove(k);
-			histSig.remove(k);
-			histWhy.remove(k);
-		}
-		System.arraycopy(hist.get(hist.size() - 1), 0, pos, 0, 3);
-	}
-
-	/** joins the current point (heading t0) to target (physical) by a cubic Hermite curve that leaves along t0 and arrives along
-	 * targetDir (tangents scaled by the chord length), sampled every smallest working voxel; tracing continues from target along
-	 * targetDir **/
-	void join(final double [] t0, final double [] target, final double [] targetDir)
-	{
-		final double [] p0 = histPhys.get(histPhys.size() - 1);
-		final double L = Math.sqrt(FilamentResolver.d2(p0, target));
-		final int nDense = Math.max(10, (int) Math.ceil(20 * L / dMinVox));
-		final Interval g = field.gridInterval();
-		double [] prev = p0;
-		double acc = 0;
-		for (int k = 1; k < nDense; k++)
-		{
-			final double s = (double) k / nDense;
-			final double h00 = 2 * s * s * s - 3 * s * s + 1, h10 = s * s * s - 2 * s * s + s, h01 = -2 * s * s * s + 3 * s * s, h11 = s * s * s - s * s;
-			final double [] x = new double[3];
-			for (int d = 0; d < 3; d++)
-				x[d] = h00 * p0[d] + h10 * L * t0[d] + h01 * target[d] + h11 * L * targetDir[d];
-			acc += Math.sqrt(FilamentResolver.d2(x, prev));
-			prev = x;
-			if(acc < dMinVox || Math.sqrt(FilamentResolver.d2(x, target)) < 0.5 * dMinVox)
-				continue;
-			acc = 0;
-			final double [] gx = gridOf(x);
-			for (int d = 0; d < 3; d++)
-				gx[d] = Math.max(g.min(d), Math.min(g.max(d), gx[d]));
-			System.arraycopy(gx, 0, pos, 0, 3);
-			addTracePointW(pos);
-			recordPlain();
-		}
-		System.arraycopy(gridOf(target), 0, pos, 0, 3);
-		System.arraycopy(targetDir, 0, dir, 0, 3);
-		LinAlgHelpers.normalize(dir);
-		addTracePointW(pos);
-		trigger.reset();
-		observeTrigger();
-		record();
-		iResume = hist.size() - 1;
+		return bResolve ? junctions.step() : stepPlain();
 	}
 
 	/** the grid position of the physical position x **/
 	double [] gridOf(final double [] x)
 	{
 		return field.toGrid(new double [] {x[0] / voxelSize[0], x[1] / voxelSize[1], x[2] / voxelSize[2]});
-	}
-
-	/** the grid position x lies within dBorderSD SDs (PSF, per axis) of the border of the input (axes of one voxel do not count) **/
-	boolean nearBorder(final double [] x)
-	{
-		final double [] p = field.toInput(x);
-		for (int d = 0; d < Math.min(3, input.numDimensions()); d++)
-			if(input.dimension(d) > 1 && Math.min(p[d] - input.min(d), input.max(d) - p[d]) <= dBorderSD * sigma[d])
-				return true;
-		return false;
 	}
 
 	/** the physical position of the grid position x **/
@@ -757,28 +429,6 @@ public class OneClickCore < T extends RealType< T > >
 		for (int d = 0; d < 3; d++)
 			p[d] *= voxelSize[d];
 		return p;
-	}
-
-	/** adds the current point and the trigger's signals to the trace of the direction **/
-	void record()
-	{
-		addHist(new double [] {trigger.mu1, trigger.A, trigger.ic, trigger.icRef}, trigger.fired ? trigger.reason : "");
-	}
-
-	/** adds the current point without signals (a joining curve) **/
-	void recordPlain()
-	{
-		addHist(new double [] {Double.NaN, Double.NaN, Double.NaN, Double.NaN}, "");
-	}
-
-	void addHist(final double [] sig, final String why)
-	{
-		final double [] p = physOf(pos);
-		histArc.add(histPhys.isEmpty() ? 0.0 : histArc.get(histArc.size() - 1) + Math.sqrt(FilamentResolver.d2(p, histPhys.get(histPhys.size() - 1))));
-		hist.add(pos.clone());
-		histPhys.add(p);
-		histSig.add(sig);
-		histWhy.add(why);
 	}
 
 	/** Steger's linking step from the current point: the next point (voxels, also added to the traced points),
@@ -892,11 +542,11 @@ public class OneClickCore < T extends RealType< T > >
 		}
 		System.arraycopy(best.x, 0, pos, 0, 3);
 		System.arraycopy(best.t, 0, dir, 0, 3);
-		addTracePointW(pos);
+		traced.add(pos);
 		if(bTrigger || bResolve)
 			observeTrigger();
 		if(bResolve)
-			record();
+			junctions.record();
 		return field.toInput(pos);
 	}
 
@@ -983,41 +633,7 @@ public class OneClickCore < T extends RealType< T > >
 
 	boolean isTraced(final double [] x)
 	{
-		final long [] c = new long[3];
-		for (int d = 0; d < 3; d++)
-		{
-			c[d] = Math.round(x[d]);
-		}
-		final double dLim2 = (SELF_DIST * dMinVox) * (SELF_DIST * dMinVox);
-		//(SELF_DIST is at most half of a voxel: neighbouring hash cells are enough)
-		for (long dz = -1; dz <= 1; dz++)
-			for (long dy = -1; dy <= 1; dy++)
-				for (long dx = -1; dx <= 1; dx++)
-				{
-					final ArrayList<double[]> cell = traced.get( packKey(c[0] + dx, c[1] + dy, c[2] + dz) );
-					if(cell == null)
-						continue;
-					for (final double [] p : cell)
-					{
-						double dd = 0;
-						for (int d = 0; d < 3; d++)
-						{
-							final double r = (p[d] - x[d]) * vs[d];
-							dd += r * r;
-						}
-						if(dd < dLim2)
-							return true;
-					}
-				}
-		return false;
-	}
-
-	/** packs 3 coordinates (each within +-2^20) into one long **/
-	static long packKey(final long x, final long y, final long z)
-	{
-		final long nOff = 1L << 20;
-		final long nMask = (1L << 21) - 1;
-		return (((x + nOff) & nMask) << 42) | (((y + nOff) & nMask) << 21) | ((z + nOff) & nMask);
+		return traced.within(x, vs, SELF_DIST * dMinVox);
 	}
 
 	//------------------ units

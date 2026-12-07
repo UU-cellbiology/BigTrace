@@ -7,7 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-import bigtrace.math.FilamentResolver;
+import bigtrace.math.JunctionDecision;
 import bigtrace.math.FilamentTrigger;
 import bigtrace.math.MathBox;
 import bigtrace.math.OneClickCore;
@@ -32,7 +32,10 @@ import net.imglib2.type.numeric.real.FloatType;
  * -joins: also joins.csv, one row per join (ARM, BRIDGE decision, any of the trace) with OneClickCore.bJoinDiag (observe-only): the
  * target's and the stepper's exit labels, the saliency along the joining curve and how close the stepper, run on, came to the target.
  * -perclick: the input is set again before every probe, as one-click tracing does on every click (see MultiFilamentBench).
- * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] **/
+ * -connect frac: connectivity through the tube (FilamentResolver.bConnect, CONNECT_FRAC = frac): only arms joined through non-empty
+ * voxels are paired, the entry joins its arm along the path, no bridge; decisions.csv then also holds, for the first decision, the
+ * arms in the entry's component (conn_cats) and the number of components among the entry and the arms (n_comp).
+ * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] **/
 public class ResolverBench
 {
 	static final double SD = MultiFilamentCases.SD;
@@ -56,6 +59,7 @@ public class ResolverBench
 				case "-perclick": MultiFilamentBench.bPerClick = true; break;
 				case "-dets": sDets = args[++i]; break;
 				case "-rtube": dRTube = Double.parseDouble(args[++i]); break;
+				case "-connect": dConnect = Double.parseDouble(args[++i]); break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -74,7 +78,8 @@ public class ResolverBench
 				wa.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,outcome,n_dec,kind,arm,cat,is_choice,is_taken,is_stepper,"
 						+ "x,y,z,dx,dy,dz,dist,sal_rel,mu1,bright,nb2,nb3,nb4,n_fil_near,d_end");
 			w.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,det,outcome,stop,points,wrong_sd,ms,n_dec,"
-					+ "trig_arc_sd,trig_why,follow_sd,n_arms,arm_cats,stepper_cat,choice_cat,final_cat,kind,margin,trusted,dec_ms,sal_ref,dec_ms_sum");
+					+ "trig_arc_sd,trig_why,follow_sd,n_arms,arm_cats,stepper_cat,choice_cat,final_cat,kind,margin,trusted,dec_ms,sal_ref,dec_ms_sum"
+					+ (Double.isNaN(dConnect) ? "" : ",conn_cats,n_comp"));
 			for (int ds = 0; ds < MultiFilamentCases.DATA.length; ds++)
 			{
 				if(!datas.contains(MultiFilamentCases.DATA[ds]))
@@ -108,6 +113,8 @@ public class ResolverBench
 	static String sDets = "all";
 	/** the radius of the tube the arms are found on (SDs; FilamentResolver.R_TUBE) **/
 	static double dRTube = 5;
+	/** connectivity (-connect): CONNECT_FRAC, NaN off **/
+	static double dConnect = Double.NaN;
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -121,6 +128,9 @@ public class ResolverBench
 		}
 		core.bResolve = true;
 		core.resolver.R_TUBE = dRTube;
+		core.resolver.bConnect = !Double.isNaN(dConnect);
+		if(core.resolver.bConnect)
+			core.resolver.CONNECT_FRAC = dConnect;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{
@@ -157,7 +167,7 @@ public class ResolverBench
 				sb.append(",,,,,,,,,,,,,");
 			else
 			{
-				final FilamentResolver.Decision dc = core.decisions.get(0);
+				final JunctionDecision dc = core.decisions.get(0);
 				//labels as in JunctionBench
 				final Curve own = c.fils.get(p.fil).c;
 				final double [] ev = own.p.get(own.indexAt(p.sEvent));
@@ -186,9 +196,11 @@ public class ResolverBench
 						dc.stepperArm >= 0 ? cats[dc.stepperArm] : "", choice, fin, dc.kind, dc.margin, dc.trusted ? 1 : 0, dc.ms, dc.salRef));
 			}
 			double msSum = 0;
-			for (final FilamentResolver.Decision d : core.decisions)
+			for (final JunctionDecision d : core.decisions)
 				msSum += d.ms;
 			sb.append(String.format(Locale.US, ",%.1f", msSum));
+			if(!Double.isNaN(dConnect))
+				sb.append(core.decisions.isEmpty() || core.decisions.get(0).comp == null ? ",," : connCols(c, p, core.decisions.get(0)));
 			w.println(sb);
 			if(wj != null)
 				writeJoins(c, p, k, snr, seed, r, core.decisions);
@@ -201,7 +213,23 @@ public class ResolverBench
 	}
 
 	/** the reference arc positions of the filaments for labelling, as in runImage **/
-	static double [] sRefOf(final MCase c, final Probe p, final FilamentResolver.Decision dc)
+	/** the arms in the entry's component (labels, space separated) and the number of components among the entry and the arms **/
+	static String connCols(final MCase c, final Probe p, final JunctionDecision dc)
+	{
+		final double [] sRef = sRefOf(c, p, dc);
+		final int ownSide = p.sEvent > p.sClick ? 1 : -1;
+		final List<String> conn = new ArrayList<>();
+		final java.util.Set<Integer> comps = new java.util.HashSet<>();
+		for (int j = 0; j < dc.comp.length; j++)
+		{
+			comps.add(dc.comp[j] < 0 ? -1 - j : dc.comp[j]);
+			if(j > 0 && dc.comp[0] >= 0 && dc.comp[j] == dc.comp[0])
+				conn.add(cat(c, p, dc.arms.get(j - 1), sRef, ownSide));
+		}
+		return "," + String.join(" ", conn) + "," + comps.size();
+	}
+
+	static double [] sRefOf(final MCase c, final Probe p, final JunctionDecision dc)
 	{
 		final Curve own = c.fils.get(p.fil).c;
 		final double [] ev = own.p.get(own.indexAt(p.sEvent));
@@ -218,16 +246,16 @@ public class ResolverBench
 
 	/** one row per join (ARM, BRIDGE) of the trace (see the class comment); distances in PSF SDs per axis **/
 	static void writeJoins(final MCase c, final Probe p, final int k, final double snr, final int seed, final MultiFilamentBench.Result r,
-			final List<FilamentResolver.Decision> decs)
+			final List<JunctionDecision> decs)
 	{
 		final int ownSide = p.sEvent > p.sClick ? 1 : -1;
 		for (int j = 0; j < decs.size(); j++)
 		{
-			final FilamentResolver.Decision dc = decs.get(j);
-			if(dc.kind != FilamentResolver.Decision.Kind.ARM && dc.kind != FilamentResolver.Decision.Kind.BRIDGE)
+			final JunctionDecision dc = decs.get(j);
+			if(dc.kind != JunctionDecision.Kind.ARM && dc.kind != JunctionDecision.Kind.BRIDGE)
 				continue;
 			final double [] sRef = sRefOf(c, p, dc);
-			final double [] tq = dc.kind == FilamentResolver.Decision.Kind.BRIDGE ? dc.bridge : dc.arms.get(dc.arm);
+			final double [] tq = dc.kind == JunctionDecision.Kind.BRIDGE ? dc.bridge : dc.arms.get(dc.arm);
 			wj.println(String.format(Locale.US, "%s,%s,%.5f,%.5f,%s,%s,%.5f,%d,%d,%d,%s,%s,%d,%d,%s,%s,%s,%s,%.2f,%.2f,%.2f,%.3f,%.3f,%.2f,%.2f,%d,%s",
 					c.family, c.config, c.p1, c.p2, c.variant == null ? "" : c.variant, MultiFilamentCases.DATA[c.dataset], snr, seed, k, p.fil,
 					p.role, r.outcome, decs.size(), j, dc.why, dc.kind, cat(c, p, tq, sRef, ownSide),
@@ -241,7 +269,7 @@ public class ResolverBench
 
 	/** one row per arm of the decision dc (see the class comment); physical positions, distances in PSF SDs per axis **/
 	static void writeArms(final PrintWriter wa, final WholeImageField<FloatType> f, final MCase c, final Probe p, final int k, final double snr,
-			final int seed, final MultiFilamentBench.Result r, final List<double[]> pts, final FilamentResolver.Decision dc, final int nDec,
+			final int seed, final MultiFilamentBench.Result r, final List<double[]> pts, final JunctionDecision dc, final int nDec,
 			final double [] sRef)
 	{
 		final double [] vox = c.voxel(), psf = c.psf();

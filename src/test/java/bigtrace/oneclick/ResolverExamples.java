@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-import bigtrace.math.FilamentResolver;
+import bigtrace.math.JunctionDecision;
 import bigtrace.math.OneClickCore;
 import bigtrace.oneclick.MultiFilamentCases.MCase;
 import bigtrace.oneclick.MultiFilamentCases.Probe;
@@ -23,7 +23,7 @@ import net.imglib2.type.numeric.real.FloatType;
  * The probes of the image before this one are traced first on the same core, as in the benches (the background estimate comes from the
  * first trace after setInput); -perclick: not (the probe alone, as one click). The JSON also holds the maximum projection along y ("mipxz", rows z), and for every join its points, their saliency relative to the trace's reference
  * and the longest dark stretch (OneClickCore.bJoinDiag, observe-only).
- * Usage: ResolverExamples [-dets set] [-rtube r] -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
+ * Usage: ResolverExamples [-dets set] [-rtube r] [-connect frac] [-perclick] -out dir name:dataset:family:config:p1:p2:variant:snr:seed:probe ... (variant may be empty) **/
 public class ResolverExamples
 {
 	public static void main(final String [] args) throws Exception
@@ -39,6 +39,11 @@ public class ResolverExamples
 			if(args[i].equals("-perclick"))
 			{
 				MultiFilamentBench.bPerClick = true;
+				continue;
+			}
+			if(args[i].equals("-connect"))
+			{
+				dConnect = Double.parseDouble(args[++i]);
 				continue;
 			}
 			if(args[i].equals("-rtube"))
@@ -75,12 +80,17 @@ public class ResolverExamples
 	/** the tube radius of the resolved trace (SDs) **/
 	static double dRTube = new OneClickCore<FloatType>().resolver.R_TUBE;
 
+	/** connectivity of the resolved trace (FilamentResolver.CONNECT_FRAC), NaN off **/
+	static double dConnect = Double.NaN;
+
 	static void write(final File file, final MCase c, final Probe p, final ArrayImg<FloatType, FloatArray> img) throws Exception
 	{
 		final double [] vox = c.voxel(), psf = c.psf();
 		final StringBuilder sb = new StringBuilder("{");
 		sb.append("\"dets\":\"" + sDets + "\",");
 		sb.append(String.format(Locale.US, "\"rtube\":%.2f,", dRTube));
+		if(!Double.isNaN(dConnect))
+			sb.append(String.format(Locale.US, "\"connect\":%.3f,", dConnect));
 		sb.append(String.format(Locale.US, "\"case\":\"%s\",\"dataset\":\"%s\",\"role\":\"%s\",\"fil\":%d,\"cont\":%d,\"psf\":%s,\"dims\":%s,",
 				c.name(), MultiFilamentCases.DATA[c.dataset], p.role, p.fil, p.cont, arr(psf), Arrays.toString(c.dims())));
 		sb.append("\"vox\":").append(arr(vox)).append(",\"mip\":[");
@@ -131,6 +141,9 @@ public class ResolverExamples
 			}
 			core.bResolve = mode == 1;
 			core.resolver.R_TUBE = dRTube;
+			core.resolver.bConnect = mode == 1 && !Double.isNaN(dConnect);
+			if(core.resolver.bConnect)
+				core.resolver.CONNECT_FRAC = dConnect;
 			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))
 			{
@@ -162,11 +175,16 @@ public class ResolverExamples
 				sb.append(",\"dec\":[");
 				for (int j = 0; j < core.decisions.size(); j++)
 				{
-					final FilamentResolver.Decision dc = core.decisions.get(j);
+					final JunctionDecision dc = core.decisions.get(j);
 					sb.append(j > 0 ? "," : "").append(String.format(Locale.US,
 							"{\"kind\":\"%s\",\"why\":\"%s\",\"p0\":%s,\"t0\":%s,\"pS\":%s,\"stretch\":%s,\"arms\":%s,\"stepper\":%d,\"choice\":%d,\"arm\":%d,\"target\":%s,\"margin\":%.2f}",
 							dc.kind, dc.why, arr(dc.p0), arr(dc.t0), arr(dc.pS), pts(dc.stretch, 1), pts(dc.arms, 6), dc.stepperArm, dc.choice, dc.arm,
 							dc.target == null ? "null" : arr(dc.target), Double.isInfinite(dc.margin) ? -1 : dc.margin));
+					if(dc.comp != null)
+					{
+						sb.setLength(sb.length() - 1);
+						sb.append(",\"comp\":").append(Arrays.toString(dc.comp)).append(",\"path\":").append(dc.path == null ? "null" : pts(dc.path, 1)).append("}");
+					}
 					if(dc.joinSal != null)
 					{
 						sb.setLength(sb.length() - 1);

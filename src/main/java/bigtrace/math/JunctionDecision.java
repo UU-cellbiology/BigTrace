@@ -1,0 +1,68 @@
+package bigtrace.math;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The resolver's decision at one junction (FilamentResolver.resolve), with what it was made from and, optionally, diagnostics of
+ * the join (OneClickCore.bJoinDiag). Positions physical, distances in PSF SDs. **/
+public class JunctionDecision
+{
+	/** KEEP: the stepper's points stand; ARM: on along another arm; BRIDGE: across a gap to a cone candidate; STOP: at the entry **/
+	public enum Kind { KEEP, ARM, BRIDGE, STOP }
+	public Kind kind;
+	/** trigger point, entry, separation point (indices into the trace of the direction); the trigger's signals ("stall" for a stall) **/
+	public int iTrig, iT, iS;
+	public String why;
+	/** arc length of the trace at the trigger point, and from the entry to the separation point (physical) **/
+	public double arcTrig, arcFollow;
+	/** points of the trace when deciding (the stepper's points beyond the separation point included) **/
+	public int nPts;
+	/** entry point and heading (physical, unit); separation point (physical) **/
+	public double [] p0, t0, pS;
+	/** the median saliency of the trace before the entry **/
+	public double salRef;
+	/** the stretch of the trace from the entry to the separation point (physical), the axis of the tube the arms are found on **/
+	public final List<double[]> stretch = new ArrayList<>();
+	/** arms {x, y, z, dx, dy, dz (outward), distance (SDs), saliency}, most salient first **/
+	public final List<double[]> arms = new ArrayList<>();
+	/** the arm the stepper left by, -1: none **/
+	public int stepperArm = -1;
+	/** the joint assignment: E's partner (arm index), -1: E alone **/
+	public int choice = -1;
+	/** best total against the second best over E's partners (deg), infinite if there is one option **/
+	public double margin = Double.POSITIVE_INFINITY;
+	/** the bridge chosen (cone candidate {x, y, z, dx, dy, dz (along the heading), distance, saliency, alpha, beta}), or null **/
+	public double [] bridge;
+	/** the stepper's arm was taken because of a near-tie **/
+	public boolean trusted;
+	/** the arm taken (KEEP, ARM), -1 otherwise **/
+	public int arm = -1;
+	/** where the trace continues (BRIDGE, ARM): position and direction, physical **/
+	public double [] target, targetDir;
+	/** the margin is below TIE_DEG **/
+	public boolean ambiguous;
+	/** run time, ms **/
+	public double ms;
+
+	//------------------ connectivity (FilamentResolver.bConnect)
+
+	/** the component of the entry (0) and of each arm (k + 1) in the tube, -1 if it has no non-empty voxel near it **/
+	public int [] comp;
+	/** the path from the entry to the arm joined (ARM; physical, grid voxels, the entry's voxel left out) **/
+	public List<double[]> path;
+
+	//------------------ diagnostics of a join (ARM, BRIDGE; OneClickCore.bJoinDiag, observe-only)
+
+	/** the join's length (SDs), the longest stretch along it with saliency below SAL_FRAC salRef and the share of its length below
+	 * that, its lowest saliency (relative to salRef) **/
+	public double joinLenSD = Double.NaN, joinDarkSD = Double.NaN, joinDarkFrac = Double.NaN, joinMinSal = Double.NaN;
+	/** the stepper run on until it is 3 SDs farther from the entry than the target, or stalls: its closest approach to the target
+	 * (SDs, from the separation point on), the arc it ran beyond the separation point (SDs), and whether it stalled first **/
+	public double stepReachSD = Double.NaN, stepArcSD = Double.NaN;
+	public boolean stepStalled;
+	/** where the stepper run on ended (physical) **/
+	public double [] stepEnd;
+	/** the joining curve's points (physical) and their saliency relative to salRef **/
+	public final List<double[]> joinPts = new ArrayList<>();
+	public double [] joinSal;
+}
