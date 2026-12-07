@@ -42,7 +42,7 @@ def draw(axi, axs, J, name, title, stretch=False, mask_sd=1.5, lab='masked'):
         F = np.array(f['p'])
         own = kf == J['fil'] or (J['role'] == 'BRIDGE' and kf == J['cont'])
         axi.plot(F[:, 0], F[:, a2], color=OWN if own else OTHER, lw=1.0, ls=(0, (1, 1.5)), zorder=2)
-    if d['mask']:
+    if d.get('mask'):
         Q = np.array(d['mask'])
         axi.scatter(Q[:, 0], Q[:, a2], s=9, color=OTHER, alpha=0.35, lw=0, zorder=3)
     B = np.array(J['base']['p']); R = np.array(J['res']['p'])
@@ -70,7 +70,7 @@ def draw(axi, axs, J, name, title, stretch=False, mask_sd=1.5, lab='masked'):
     axs.contour(X, Y, sl(dmin), levels=[J['rtube'] + 0.5], colors='0.55', linewidths=0.8)
     if comps[0] >= 0:
         axs.contour(X, Y, (sl(labs) == comps[0]).astype(float), levels=[0.5], colors=OWN, linewidths=1.0)
-    if d['mask']:
+    if d.get('mask'):
         zz, yy, xx = np.meshgrid(np.arange(V.shape[0]) + mn[2], np.arange(V.shape[1]) + mn[1], np.arange(V.shape[2]) + mn[0], indexing='ij')
         P = sl(np.stack([xx * vox[0], yy * vox[1], zz * vox[2]], -1))
         dm = np.full(P.shape[:2], np.inf)
