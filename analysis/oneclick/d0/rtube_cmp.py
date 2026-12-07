@@ -15,6 +15,9 @@ ORDER = ['crossing xy 15-30', 'crossing xy 45-90', 'crossing z', 'crossing 1:2',
          'crossing bending', 'end to end', 'single gentle', 'single tight']
 RUNS = [('R10 L0', 'alone2_m1'), ('R10 L6', 'sepext6'), ('R7.5 L6', 'sepext6_r7.5'), ('R5 L6', 'sepext6_r5'),
         ('R7.5 L8', 'sepext8_r7.5'), ('R5 L8', 'sepext8_r5')]
+# the entry 2.5 SDs back when mu1 fired (-eback 2.5, FilamentResolver.ENTRY_BACK_SD), if run
+RUNS += [(w, f) for w, f in [('R10 L6 E2.5', 'eback_r10_l6'), ('R7.5 L8 E2.5', 'eback_r7.5_l8')]
+         if _os.path.exists(ROOT + f'd0/{f}/decisions.csv')]
 REF = 'R10 L6'
 pd.set_option('display.width', 250); pd.set_option('display.max_columns', 40)
 ok = lambda o, x: o == OKMAP[x] or (x == 'PASS' and o == 'overshoot')
