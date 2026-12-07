@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 
 import bigtrace.math.JunctionDecision;
+import bigtrace.math.MovingBoxLineField;
 import bigtrace.math.OneClickCore;
 import bigtrace.oneclick.MultiFilamentCases.MCase;
 import bigtrace.oneclick.MultiFilamentCases.Probe;
@@ -183,7 +184,8 @@ public class ResolverExamples
 					if(dc.comp != null)
 					{
 						sb.setLength(sb.length() - 1);
-						sb.append(",\"comp\":").append(Arrays.toString(dc.comp)).append(",\"path\":").append(dc.path == null ? "null" : pts(dc.path, 1)).append("}");
+						sb.append(",\"comp\":").append(Arrays.toString(dc.comp)).append(",\"path\":").append(dc.path == null ? "null" : pts(dc.path, 1))
+								.append(String.format(Locale.US, ",\"salRef\":%.5g,\"sal\":", dc.salRef)).append(tubeSaliency(core, img, dc, vox, psf)).append("}");
 					}
 					if(dc.joinSal != null)
 					{
@@ -202,6 +204,40 @@ public class ResolverExamples
 		{
 			w.println(sb);
 		}
+	}
+
+	/** the saliency the resolver saw around a decision: a field computed as the resolver's (MovingBoxLineField.fixed, the trace's
+	 * background) over the stretch +- (R_TUBE + 1) SDs; {"min": first voxel, "dims", "v": values, x fastest} **/
+	static String tubeSaliency(final OneClickCore<FloatType> core, final ArrayImg<FloatType, FloatArray> img, final JunctionDecision dc,
+			final double [] vox, final double [] psf)
+	{
+		final long [] gMin = new long[3], gMax = new long[3];
+		Arrays.fill(gMin, Long.MAX_VALUE);
+		Arrays.fill(gMax, Long.MIN_VALUE);
+		final double r = core.resolver.R_TUBE + 1;
+		for (final double [] q : dc.stretch)
+			for (int d = 0; d < 3; d++)
+			{
+				gMin[d] = Math.min(gMin[d], Math.max(img.min(d), (long) Math.floor((q[d] - r * psf[d]) / vox[d])));
+				gMax[d] = Math.max(gMax[d], Math.min(img.max(d), (long) Math.ceil((q[d] + r * psf[d]) / vox[d])));
+			}
+		final MovingBoxLineField<FloatType> f = MovingBoxLineField.fixed(core.sigma, core.bDownsample, core.dDownsampleSigma, core.oob,
+				core.nThreads, img, gMin, gMax, core.getField().background());
+		final StringBuilder sb = new StringBuilder("{\"min\":" + Arrays.toString(gMin) + ",\"dims\":[");
+		for (int d = 0; d < 3; d++)
+			sb.append(d > 0 ? "," : "").append(gMax[d] - gMin[d] + 1);
+		sb.append("],\"v\":[");
+		final long [] v = new long[3];
+		boolean first = true;
+		for (v[2] = gMin[2]; v[2] <= gMax[2]; v[2]++)
+			for (v[1] = gMin[1]; v[1] <= gMax[1]; v[1]++)
+				for (v[0] = gMin[0]; v[0] <= gMax[0]; v[0]++)
+				{
+					sb.append(first ? "" : ",").append(String.format(Locale.US, "%.4g", f.saliencyAtVoxel(v)));
+					first = false;
+				}
+		f.release();
+		return sb.append("]}").toString();
 	}
 
 	static String arr(final double [] a)
