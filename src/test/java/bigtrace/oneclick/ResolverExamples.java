@@ -42,6 +42,11 @@ public class ResolverExamples
 				MultiFilamentBench.bPerClick = true;
 				continue;
 			}
+			if(args[i].equals("-eig"))
+			{
+				bEig = true;
+				continue;
+			}
 			if(args[i].equals("-connect"))
 			{
 				dConnect = Double.parseDouble(args[++i]);
@@ -83,6 +88,9 @@ public class ResolverExamples
 
 	/** connectivity of the resolved trace (FilamentResolver.CONNECT_FRAC), NaN off **/
 	static double dConnect = Double.NaN;
+
+	/** -eig: the tube saliency and hessian eigenvalues of the first 3 decisions (tubeSaliency) **/
+	static boolean bEig = false;
 
 	static void write(final File file, final MCase c, final Probe p, final ArrayImg<FloatType, FloatArray> img) throws Exception
 	{
@@ -184,8 +192,12 @@ public class ResolverExamples
 					if(dc.comp != null)
 					{
 						sb.setLength(sb.length() - 1);
-						sb.append(",\"comp\":").append(Arrays.toString(dc.comp)).append(",\"path\":").append(dc.path == null ? "null" : pts(dc.path, 1))
-								.append(String.format(Locale.US, ",\"salRef\":%.5g,\"sal\":", dc.salRef)).append(tubeSaliency(core, img, dc, vox, psf)).append("}");
+						sb.append(",\"comp\":").append(Arrays.toString(dc.comp)).append(",\"path\":").append(dc.path == null ? "null" : pts(dc.path, 1)).append("}");
+					}
+					if(dc.comp != null || (bEig && j < 3))
+					{
+						sb.setLength(sb.length() - 1);
+						sb.append(String.format(Locale.US, ",\"salRef\":%.5g,\"sal\":", dc.salRef)).append(tubeSaliency(core, img, dc, vox, psf)).append("}");
 					}
 					if(dc.joinSal != null)
 					{
@@ -207,7 +219,8 @@ public class ResolverExamples
 	}
 
 	/** the saliency the resolver saw around a decision: a field computed as the resolver's (MovingBoxLineField.fixed, the trace's
-	 * background) over the stretch +- (R_TUBE + 1) SDs; {"min": first voxel, "dims", "v": values, x fastest} **/
+	 * background) over the stretch +- (R_TUBE + 1) SDs; {"min": first voxel, "dims", "v": values, x fastest}; with -eig also "l": the
+	 * eigenvalues of the normalised hessian per voxel, largest first (3 per voxel) **/
 	static String tubeSaliency(final OneClickCore<FloatType> core, final ArrayImg<FloatType, FloatArray> img, final JunctionDecision dc,
 			final double [] vox, final double [] psf)
 	{
@@ -227,17 +240,30 @@ public class ResolverExamples
 		for (int d = 0; d < 3; d++)
 			sb.append(d > 0 ? "," : "").append(gMax[d] - gMin[d] + 1);
 		sb.append("],\"v\":[");
+		final StringBuilder sl = new StringBuilder();
 		final long [] v = new long[3];
+		final double [] h = new double[6], w = new double[3];
+		final double [][] V = new double[3][3];
 		boolean first = true;
 		for (v[2] = gMin[2]; v[2] <= gMax[2]; v[2]++)
 			for (v[1] = gMin[1]; v[1] <= gMax[1]; v[1]++)
 				for (v[0] = gMin[0]; v[0] <= gMax[0]; v[0]++)
 				{
 					sb.append(first ? "" : ",").append(String.format(Locale.US, "%.4g", f.saliencyAtVoxel(v)));
+					if(bEig)
+					{
+						f.hessianAtVoxel(v, h);
+						bigtrace.math.SteerableLineFilter.eigenSym3(h, w, V);
+						Arrays.sort(w);
+						sl.append(first ? "" : ",").append(String.format(Locale.US, "%.4g,%.4g,%.4g", w[2], w[1], w[0]));
+					}
 					first = false;
 				}
 		f.release();
-		return sb.append("]}").toString();
+		sb.append("]");
+		if(bEig)
+			sb.append(",\"l\":[").append(sl).append("]");
+		return sb.append("}").toString();
 	}
 
 	static String arr(final double [] a)
