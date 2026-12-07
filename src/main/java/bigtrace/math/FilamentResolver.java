@@ -70,6 +70,13 @@ public class FilamentResolver < T extends RealType< T > >
 	 * already as far from the entry); 0: off, the stretch ends where the stepper stopped **/
 	public double SEP_EXT_SD = 0;
 
+	//------------------ entry
+	/** when mu1 is among the signals that fired (the orientation field is distorted there), the entry is taken this many SDs of trace
+	 * before the trigger point (its position, heading and the start of the stretch; never before the points already returned or the
+	 * last junction); the trace is cut back to it for a join or a stop. While on, JunctionStepper returns points only once the trace is
+	 * this far past them. 0: off, the entry is the trigger point (JunctionBench -eback) **/
+	public double ENTRY_BACK_SD = 0;
+
 	//------------------ bridge
 	public boolean bBridge = true;
 	public double CONE_DEG = 45;

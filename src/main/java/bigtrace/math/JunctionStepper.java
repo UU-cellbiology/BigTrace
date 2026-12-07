@@ -32,6 +32,8 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	double refSep = Double.NaN;
 	/** points still to be returned by step (input voxels) **/
 	final ArrayDeque<double[]> out = new ArrayDeque<>();
+	/** the trace has ended and its held points were moved to out (FilamentResolver.ENTRY_BACK_SD) **/
+	boolean bEnded = false;
 
 	JunctionStepper(final OneClickCore< T > core_)
 	{
@@ -55,6 +57,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 		iResume = 0;
 		bJunctionStop = false;
 		bStallDone = false;
+		bEnded = false;
 		core.resolver.newDirection();
 	}
 
@@ -66,7 +69,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 		{
 			if(!out.isEmpty())
 				return out.poll();
-			if(bJunctionStop)
+			if(bJunctionStop || bEnded)
 				return null;
 			final double [] q = core.stepPlain();
 			if(q == null)
@@ -75,6 +78,9 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 				if(bStall && tr.size() >= 2 && nearBorder(tr.grid.get(tr.last())))
 				{
 					core.stopReason = Stop.BORDER;
+					bEnded = flushHeld();
+					if(bEnded)
+						continue;
 					return null;
 				}
 				if(bStall && !bStallDone && tr.size() >= 2 && core.decisions.size() < core.nMaxJunctions)
@@ -83,6 +89,9 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 					junction(tr.last(), "stall");
 					continue;
 				}
+				bEnded = flushHeld();
+				if(bEnded)
+					continue;
 				return null;
 			}
 			bStallDone = false;
@@ -91,6 +100,11 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 					&& core.decisions.size() < core.nMaxJunctions && !nearBorder(tr.grid.get(i)))
 			{
 				junction(i, tr.why.get(i));
+				continue;
+			}
+			if(core.resolver.ENTRY_BACK_SD > 0)
+			{
+				emitHeld();
 				continue;
 			}
 			nEmitted = tr.size();
@@ -105,7 +119,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 		final boolean bStall = why.equals("stall");
 		final Stop stallReason = core.stopReason;
 		refSep = Double.NaN;
-		final int iT = iTrig;
+		final int iT = entry(iTrig, why);
 		int iS;
 		Stop stepperStop = bStall ? core.stopReason : null;
 		boolean bFollowStopped = false;
@@ -161,6 +175,40 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 		for (int i = nEmitted; i < tr.size(); i++)
 			out.add(core.field.toInput(tr.grid.get(i)));
 		nEmitted = tr.size();
+	}
+
+	/** the entry: the trigger point, or with FilamentResolver.ENTRY_BACK_SD and mu1 among the signals that fired, the point that many
+	 * SDs of trace before it, not before the last point returned or the point the trigger resumed from **/
+	int entry(final int iTrig, final String why)
+	{
+		final double back = core.resolver.ENTRY_BACK_SD;
+		if(back <= 0 || !why.contains("mu1"))
+			return iTrig;
+		final int iMin = Math.max(iResume, nEmitted - 1);
+		int iE = iTrig;
+		while (iE > iMin && tr.arc.get(iTrig) - tr.arc.get(iE) < back * sd())
+			iE--;
+		return iE;
+	}
+
+	/** with FilamentResolver.ENTRY_BACK_SD on: the points at least that far behind the last one go to out (the rest are held so that the
+	 * entry can be moved back onto them) **/
+	void emitHeld()
+	{
+		final double hold = core.resolver.ENTRY_BACK_SD * sd();
+		final double aLast = tr.arc.get(tr.last());
+		while (nEmitted < tr.size() && aLast - tr.arc.get(nEmitted) >= hold)
+			out.add(core.field.toInput(tr.grid.get(nEmitted++)));
+	}
+
+	/** the held points, all of them, go to out (the trace has ended) **/
+	boolean flushHeld()
+	{
+		if(nEmitted >= tr.size())
+			return false;
+		while (nEmitted < tr.size())
+			out.add(core.field.toInput(tr.grid.get(nEmitted++)));
+		return true;
 	}
 
 	/** from the trigger point iTrig on (stepping on as needed), the separation point: the first point from which, for 2 SDs, mu1 and

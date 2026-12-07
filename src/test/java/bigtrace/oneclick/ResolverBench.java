@@ -38,6 +38,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * -sato alpha: connectivity on the line measure of Sato et al. 1998 (FilamentResolver.CONNECT_SATO) instead of the saliency.
  * -sepext L: after a stepper stop the stretch goes on straight to L SDs from the entry (FilamentResolver.SEP_EXT_SD); columns
  * sep_ext_sd (first decision, the length added, PSF SDs) and n_ext (decisions extended)
+ * -eback b: with mu1 among the signals that fired, the entry b SDs of trace before the trigger point (FilamentResolver.ENTRY_BACK_SD);
+ * columns eback (first decision moved back: 1, else 0) and n_eback (decisions moved back)
  * -alone n, -masksd r: the entry left alone (FilamentResolver.ALONE, MASK_SD); with -connect the columns alone (A, B, C) and escaped
  * (MASKED: the stepper left the tube) of the first decision, and the MASKED decisions of the trace and how many escaped.
  * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] [-sato alpha] [-alone n] [-masksd r] **/
@@ -69,6 +71,7 @@ public class ResolverBench
 				case "-alone": nAlone = Integer.parseInt(args[++i]); break;
 				case "-masksd": dMaskSD = Double.parseDouble(args[++i]); break;
 				case "-sepext": dSepExt = Double.parseDouble(args[++i]); break;
+				case "-eback": dEBack = Double.parseDouble(args[++i]); break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -89,7 +92,8 @@ public class ResolverBench
 			w.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,det,outcome,stop,points,wrong_sd,ms,n_dec,"
 					+ "trig_arc_sd,trig_why,follow_sd,n_arms,arm_cats,stepper_cat,choice_cat,final_cat,kind,margin,trusted,dec_ms,sal_ref,dec_ms_sum"
 					+ (Double.isNaN(dConnect) ? "" : ",conn_cats,n_comp,alone,escaped,n_masked,n_escaped")
-					+ (dSepExt > 0 ? ",sep_ext_sd,n_ext" : ""));
+					+ (dSepExt > 0 ? ",sep_ext_sd,n_ext" : "")
+					+ (dEBack > 0 ? ",eback,n_eback" : ""));
 			for (int ds = 0; ds < MultiFilamentCases.DATA.length; ds++)
 			{
 				if(!datas.contains(MultiFilamentCases.DATA[ds]))
@@ -132,6 +136,8 @@ public class ResolverBench
 	static double dMaskSD = 1.5;
 	/** the stretch after a stepper stop (-sepext, FilamentResolver.SEP_EXT_SD) **/
 	static double dSepExt = 0;
+	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
+	static double dEBack = 0;
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -152,6 +158,7 @@ public class ResolverBench
 		core.resolver.ALONE = nAlone;
 		core.resolver.MASK_SD = dMaskSD;
 		core.resolver.SEP_EXT_SD = dSepExt;
+		core.resolver.ENTRY_BACK_SD = dEBack;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{
@@ -240,6 +247,13 @@ public class ResolverBench
 					nx += d.sepExtSD > 0 ? 1 : 0;
 				sb.append(String.format(Locale.US, ",%s,%d", core.decisions.isEmpty() ? "" : String.format(Locale.US, "%.2f",
 						core.decisions.get(0).sepExtSD), nx));
+			}
+			if(dEBack > 0)
+			{
+				int nb = 0;
+				for (final JunctionDecision d : core.decisions)
+					nb += d.iT < d.iTrig ? 1 : 0;
+				sb.append(String.format(Locale.US, ",%s,%d", core.decisions.isEmpty() ? "" : (core.decisions.get(0).iT < core.decisions.get(0).iTrig ? "1" : "0"), nb));
 			}
 			w.println(sb);
 			if(wj != null)

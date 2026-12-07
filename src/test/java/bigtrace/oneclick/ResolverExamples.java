@@ -52,6 +52,11 @@ public class ResolverExamples
 				nAlone = Integer.parseInt(args[++i]);
 				continue;
 			}
+			if(args[i].equals("-eback"))
+			{
+				dEBack = Double.parseDouble(args[++i]);
+				continue;
+			}
 			if(args[i].equals("-sepext"))
 			{
 				dSepExt = Double.parseDouble(args[++i]);
@@ -115,6 +120,8 @@ public class ResolverExamples
 	static double dMaskSD = 1.5;
 	/** the stretch after a stepper stop (-sepext, FilamentResolver.SEP_EXT_SD) **/
 	static double dSepExt = 0;
+	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
+	static double dEBack = 0;
 
 	/** -eig: the tube saliency and hessian eigenvalues of the first 3 decisions (tubeSaliency) **/
 	static boolean bEig = false;
@@ -184,6 +191,7 @@ public class ResolverExamples
 			core.resolver.ALONE = nAlone;
 			core.resolver.MASK_SD = dMaskSD;
 			core.resolver.SEP_EXT_SD = dSepExt;
+			core.resolver.ENTRY_BACK_SD = dEBack;
 			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))
 			{
