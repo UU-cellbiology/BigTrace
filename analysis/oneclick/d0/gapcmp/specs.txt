@@ -1,0 +1,5 @@
+a:A:gap:gap:5:0:straight_none:3:1:0
+b:A:gap:gap:10:0:offset_none:3:2:0
+c:A:gap:dim:5:0.1:straight_none:3:1:0
+d:A:gap:gap:20:0:straight_none:3:2:0
+e:A:gap:gap:20:0:angle_par:3:2:0

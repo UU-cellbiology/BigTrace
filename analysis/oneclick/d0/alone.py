@@ -11,7 +11,7 @@ import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
 sys.path.insert(0, ROOT + 'r4')
 import pandas as pd
-from r4lib import grp, KEY
+from d0lib import grp, KEY, LONG_GAP
 
 OK = {'PASS': 'through', 'END': 'end', 'BRIDGE': 'crossed', 'SINGLE': 'complete'}
 W = {'': 'sato0.5_c0.2', '_a1': 'alone1', '_a2': 'alone2_m1.5', '_a3': 'alone2_m1'}
@@ -49,9 +49,9 @@ for c in W:
     if c:
         print(f'case C outcomes, {W[c]}:', q[q.alone_a2 == 'C']['outcome' + c].value_counts().to_dict())
 
-print('\nmulti-filament probes (single curves out): right; right when a PASS trace that ends past the far end is "off" by at most '
+print('\nmulti-filament probes (single curves and empty gaps of 5 SD or more out): right; right when a PASS trace that ends past the far end is "off" by at most '
       '2 SD of wrong length; wrong joins; stops')
-mu = m[~m.grp.str.startswith('single')]
+mu = m[~m.grp.str.startswith('single') & (m.grp != LONG_GAP)]
 rows = []
 for c, f in W.items():
     for snr, x in mu.groupby('snr'):
