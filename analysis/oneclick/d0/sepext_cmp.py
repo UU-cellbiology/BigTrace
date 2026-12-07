@@ -25,7 +25,7 @@ def cat(o, x):
         'stop' if o in ('stopped', 'early') else 'off' if o in ('off', 'overshoot') else o
 
 base = rd('d0/alone2_m1/decisions.csv')
-m = base[KEY + ['role', 'outcome', 'kind', 'alone']].rename(columns={'outcome': 'out_0', 'kind': 'kind_0', 'alone': 'alone_0'})
+m = base[base.role != 'PARALLEL'][KEY + ['fil', 'role', 'outcome', 'kind', 'alone']].rename(columns={'outcome': 'out_0', 'kind': 'kind_0', 'alone': 'alone_0'})
 for L in LS:
     t = rd(f'd0/sepext{L}/decisions.csv')
     t['n_ext'] = pd.to_numeric(t.n_ext, errors='coerce').fillna(0)
