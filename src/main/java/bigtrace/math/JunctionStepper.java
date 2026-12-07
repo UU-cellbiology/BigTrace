@@ -28,6 +28,8 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	boolean bJunctionStop = false;
 	/** the stall at the current end was resolved already **/
 	boolean bStallDone = false;
+	/** the brightness reference at the last trigger (followToSeparation), for the diagnostics **/
+	double refSep = Double.NaN;
 	/** points still to be returned by step (input voxels) **/
 	final ArrayDeque<double[]> out = new ArrayDeque<>();
 
@@ -102,9 +104,11 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	{
 		final boolean bStall = why.equals("stall");
 		final Stop stallReason = core.stopReason;
+		refSep = Double.NaN;
 		final int iT = iTrig;
 		int iS;
 		Stop stepperStop = bStall ? core.stopReason : null;
+		boolean bFollowStopped = false;
 		if(bStall)
 			iS = tr.last();
 		else
@@ -112,12 +116,17 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 			final int [] sep = followToSeparation(iTrig);
 			iS = sep[0];
 			if(sep[1] >= 0)
+			{
 				stepperStop = Stop.values()[sep[1]];
+				bFollowStopped = true;
+			}
 			if(stepperStop == null)
 				stepperStop = leaveJunction(iT, iS);
 		}
-		final JunctionDecision dc = core.resolver.resolve(tr.phys, iTrig, iT, iS, why);
+		final JunctionDecision dc = core.resolver.resolve(tr.phys, iTrig, iT, iS, why, bStall || bFollowStopped);
 		core.decisions.add(dc);
+		if(core.bJoinDiag)
+			separationSignals(dc, iTrig, iS);
 		switch (dc.kind)
 		{
 			case KEEP:
@@ -172,6 +181,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 			b.sort(null);
 			refT = b.isEmpty() ? Double.NaN : b.get(b.size() / 2);
 		}
+		refSep = refT;
 		int iS = -1;
 		int nStop = -1;
 		int k = iTrig + 1;
@@ -376,6 +386,20 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	}
 
 	//------------------ diagnostics (OneClickCore.bJoinDiag), observe-only
+
+	/** the signals from up to 20 points before the trigger to the last point followed (JunctionDecision.sepSig) **/
+	void separationSignals(final JunctionDecision dc, final int iTrig, final int iS)
+	{
+		final double SD = sd();
+		final double ref = refSep;
+		for (int i = Math.max(0, iTrig - 20); i < tr.size(); i++)
+		{
+			final double [] g = tr.sig.get(i), p = tr.phys.get(i);
+			if(i == iS)
+				dc.sepRow = dc.sepSig.size();
+			dc.sepSig.add(new double [] {(tr.arc.get(i) - tr.arc.get(iTrig)) / SD, g[0], g[1], g[2] / ref, p[0], p[1], p[2]});
+		}
+	}
 
 	/** the stepper, which has left the junction or stalled, runs on until it is 3 SDs farther from the entry than the target, or
 	 * stalls; its closest approach to the target from the separation point iS on. The points are removed again by the truncation that

@@ -23,7 +23,7 @@ PANELS = [('a', 'Contact ending 30 deg\nA, SNR 3'), ('b', 'Contact ending 15 deg
 ALPHA, FRAC = 0.5, 0.2
 
 
-def draw(axi, axs, J, name, title):
+def draw(axi, axs, J, name, title, stretch=False, mask_sd=1.5, lab='masked'):
     d = J['res']['dec'][0]
     V, L, dmin, mn = load_tube(J, d)
     vox, psf = np.array(J['vox']), np.array(J['psf'])
@@ -51,7 +51,7 @@ def draw(axi, axs, J, name, title):
     axi.set_title(title, fontsize=5.8, loc='left')
     axi.annotate(name, xy=(0, 1), xycoords='axes fraction', xytext=(-9, 16), textcoords='offset points', fontsize=9, fontweight='bold',
                  va='bottom')
-    axi.text(0.98, 0.02, f"as it is: {J['base']['outcome']}\nmasked: {J['res']['outcome']}", transform=axi.transAxes, fontsize=5.5,
+    axi.text(0.98, 0.02, f"as it is: {J['base']['outcome']}\n{lab}: {J['res']['outcome']}", transform=axi.transAxes, fontsize=5.5,
              ha='right', va='bottom', bbox=dict(fc='w', ec='none', alpha=0.8, pad=1))
     # measure, components, mask band
     R0 = np.array(J['res']['p']); i0 = int(np.argmin(((R0 - np.array(d['p0'])) ** 2).sum(1)))
@@ -76,9 +76,14 @@ def draw(axi, axs, J, name, title):
         dm = np.full(P.shape[:2], np.inf)
         for q in d['mask']:
             dm = np.minimum(dm, np.sqrt((((P - np.array(q)) / psf) ** 2).sum(-1)))
-        axs.contour(X, Y, dm, levels=[1.5], colors=OTHER, linewidths=1.0, linestyles='dashed')
+        axs.contour(X, Y, dm, levels=[mask_sd], colors=OTHER, linewidths=1.0, linestyles='dashed')
     R1 = np.array(J['res']['p'])
     axs.plot(R1[:, 0], R1[:, a2], color='k', lw=0.8, zorder=5)
+    if stretch:
+        St = np.array(d['stretch'])
+        for ax in (axi, axs):
+            ax.plot(St[:, 0], St[:, a2], color=OWN, lw=2.2, alpha=0.6, solid_capstyle='round', zorder=6)
+            ax.plot(d['pS'][0], d['pS'][a2], 'o', ms=3.5, mfc='w', mec=OWN, mew=1, zorder=7)
     for ax in (axi, axs):
         ax.plot(d['p0'][0], d['p0'][a2], 'x', ms=5, mew=1.1, color='k', zorder=7)
         for a, c in zip(d['arms'], cats):
@@ -89,21 +94,22 @@ def draw(axi, axs, J, name, title):
              bbox=dict(fc='w', ec='none', alpha=0.8, pad=1))
 
 
-fig = plt.figure(figsize=(7.2, 7.8))
-outer = fig.add_gridspec(2, 1, hspace=0.13, left=0.03, right=0.99, top=0.95, bottom=0.07)
-for r in range(2):
-    inner = outer[r].subgridspec(2, 4, hspace=0.05, wspace=0.08)
-    for c in range(4):
-        name, title = PANELS[4 * r + c]
-        draw(fig.add_subplot(inner[0, c]), fig.add_subplot(inner[1, c]), json.load(open(D + name + '.json')), name, title)
-h = [Line2D([], [], color=OWN, lw=1, ls=(0, (1, 1.5))), Line2D([], [], color=OTHER, lw=1, ls=(0, (1, 1.5))),
-     Line2D([], [], color='0.5', lw=1, ls=(0, (3, 1.5))), Line2D([], [], color='k', lw=0.9),
-     Line2D([], [], marker='o', ls='', ms=4, color=OTHER, alpha=0.4), Line2D([], [], color=OTHER, lw=1, ls='--'),
-     Line2D([], [], marker='x', ls='', ms=5, color='k'), Line2D([], [], marker='^', ls='', ms=4.5, mfc=OWN, mec='k'),
-     Line2D([], [], marker='^', ls='', ms=4.5, mfc=OTHER, mec='k'), Line2D([], [], color='0.55', lw=0.8), Line2D([], [], color=OWN, lw=1)]
-fig.legend(h, ['own filament', 'other filament', 'tracer as it is', 'masked stepper', 'path between paired arms', 'mask (1.5 SD)',
-               'entry', 'arm on own', 'arm on other', 'tube', "entry's component"], ncol=6, fontsize=6, frameon=False, loc='lower center',
-           bbox_to_anchor=(0.5, 0.0), handlelength=1.8, columnspacing=1.0)
-fig.savefig(D + 'd0_caseC.png', dpi=300)
-fig.savefig(D + 'd0_caseC.pdf')
-print('written')
+if __name__ == '__main__':
+    fig = plt.figure(figsize=(7.2, 7.8))
+    outer = fig.add_gridspec(2, 1, hspace=0.13, left=0.03, right=0.99, top=0.95, bottom=0.07)
+    for r in range(2):
+        inner = outer[r].subgridspec(2, 4, hspace=0.05, wspace=0.08)
+        for c in range(4):
+            name, title = PANELS[4 * r + c]
+            draw(fig.add_subplot(inner[0, c]), fig.add_subplot(inner[1, c]), json.load(open(D + name + '.json')), name, title)
+    h = [Line2D([], [], color=OWN, lw=1, ls=(0, (1, 1.5))), Line2D([], [], color=OTHER, lw=1, ls=(0, (1, 1.5))),
+         Line2D([], [], color='0.5', lw=1, ls=(0, (3, 1.5))), Line2D([], [], color='k', lw=0.9),
+         Line2D([], [], marker='o', ls='', ms=4, color=OTHER, alpha=0.4), Line2D([], [], color=OTHER, lw=1, ls='--'),
+         Line2D([], [], marker='x', ls='', ms=5, color='k'), Line2D([], [], marker='^', ls='', ms=4.5, mfc=OWN, mec='k'),
+         Line2D([], [], marker='^', ls='', ms=4.5, mfc=OTHER, mec='k'), Line2D([], [], color='0.55', lw=0.8), Line2D([], [], color=OWN, lw=1)]
+    fig.legend(h, ['own filament', 'other filament', 'tracer as it is', 'masked stepper', 'path between paired arms', 'mask (1.5 SD)',
+                   'entry', 'arm on own', 'arm on other', 'tube', "entry's component"], ncol=6, fontsize=6, frameon=False, loc='lower center',
+               bbox_to_anchor=(0.5, 0.0), handlelength=1.8, columnspacing=1.0)
+    fig.savefig(D + 'd0_caseC.png', dpi=300)
+    fig.savefig(D + 'd0_caseC.pdf')
+    print('written')

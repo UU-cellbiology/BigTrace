@@ -58,6 +58,8 @@ public class JunctionDecision
 	public List<double[]> mask;
 	/** MASKED: the stepper left the tube (and tracing went on), else it stopped inside **/
 	public boolean escaped;
+	/** the length the stretch was extended by after a stepper stop (FilamentResolver.SEP_EXT_SD; SDs), 0 if not **/
+	public double sepExtSD = 0;
 
 	//------------------ diagnostics of a join (ARM, BRIDGE; OneClickCore.bJoinDiag, observe-only)
 
@@ -73,4 +75,12 @@ public class JunctionDecision
 	/** the joining curve's points (physical) and their saliency relative to salRef **/
 	public final List<double[]> joinPts = new ArrayList<>();
 	public double [] joinSal;
+
+	//------------------ diagnostics of the separation (OneClickCore.bJoinDiag, observe-only)
+
+	/** the trace points from up to 20 before the trigger to the last one followed (to the separation point and on out of the junction),
+	 * as at the decision: {arc from the trigger (SDs), mu1, A, corrected brightness / its reference at the trigger, x, y, z}; the
+	 * separation point is the row sepRow **/
+	public final List<double[]> sepSig = new ArrayList<>();
+	public int sepRow = -1;
 }

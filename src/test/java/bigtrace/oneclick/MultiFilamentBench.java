@@ -24,7 +24,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * Every probe is traced from its click towards its event (one direction) and scored by its role:
  * <ul>
  * <li>PASS: through (ends on its own filament within 5 PSF SDs of the far end), turned (ends on another filament),
- * stopped (ends on its own filament earlier), off;</li>
+ * stopped (ends on its own filament earlier), overshoot (reached the far end and ran on past it, off any filament, for at most
+ * 2 SDs of arc, the tolerance of END; added 2026-12-07, before that scored off), off;</li>
  * <li>END: end (ends within 2 SDs of its own end), turned (ends on the other filament more than 2 SDs from the contact),
  * early (stops on its own filament more than 2 SDs before its end), off;</li>
  * <li>BRIDGE: crossed (ends on the continuation, more than 2 SDs past its start), stopped (ends at the gap: on the own path
@@ -256,6 +257,21 @@ public class MultiFilamentBench
 		return pts;
 	}
 
+	/** PASS: the trace reached the far end of its own filament (its last point on it lies within 5 SDs of the far end) and ran on
+	 * past it, off any filament, for at most 2 SDs of arc (the tolerance of END) **/
+	static boolean overshoot(final List<double[]> pts, final double [] ndOwn, final double [] sOwn, final double far)
+	{
+		int i = pts.size() - 1;
+		while(i >= 0 && ndOwn[i] > ON)
+			i--;
+		if(i < 0 || Math.abs(sOwn[i] - far) > 5 * SD)
+			return false;
+		double tail = 0;
+		for (int k = i + 1; k < pts.size(); k++)
+			tail += Math.sqrt(MultiFilamentCases.d2(pts.get(k), pts.get(k - 1)));
+		return tail <= 2 * SD;
+	}
+
 	static void score(final MCase c, final Probe p, final List<double[]> pts, final Result r)
 	{
 		final double [] psf = c.psf();
@@ -310,6 +326,8 @@ public class MultiFilamentBench
 					r.outcome = "turned";
 				else if(nd[f][last] <= ON)
 					r.outcome = "stopped";
+				else if(overshoot(pts, nd[f], s[f], far))
+					r.outcome = "overshoot";
 				else
 					r.outcome = "off";
 				break;

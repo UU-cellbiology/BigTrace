@@ -52,6 +52,11 @@ public class ResolverExamples
 				nAlone = Integer.parseInt(args[++i]);
 				continue;
 			}
+			if(args[i].equals("-sepext"))
+			{
+				dSepExt = Double.parseDouble(args[++i]);
+				continue;
+			}
 			if(args[i].equals("-masksd"))
 			{
 				dMaskSD = Double.parseDouble(args[++i]);
@@ -108,6 +113,8 @@ public class ResolverExamples
 	/** the entry left alone (FilamentResolver.ALONE, MASK_SD) **/
 	static int nAlone = 0;
 	static double dMaskSD = 1.5;
+	/** the stretch after a stepper stop (-sepext, FilamentResolver.SEP_EXT_SD) **/
+	static double dSepExt = 0;
 
 	/** -eig: the tube saliency and hessian eigenvalues of the first 3 decisions (tubeSaliency) **/
 	static boolean bEig = false;
@@ -176,6 +183,7 @@ public class ResolverExamples
 			core.resolver.CONNECT_SATO = dSato;
 			core.resolver.ALONE = nAlone;
 			core.resolver.MASK_SD = dMaskSD;
+			core.resolver.SEP_EXT_SD = dSepExt;
 			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))
 			{
@@ -228,6 +236,11 @@ public class ResolverExamples
 						sb.setLength(sb.length() - 1);
 						sb.append(String.format(Locale.US, ",\"joinPts\":%s,\"joinSal\":%s,\"joinDark\":%.2f,\"stepReach\":%.2f}",
 								pts(dc.joinPts, 1), arr(dc.joinSal), dc.joinDarkSD, dc.stepReachSD));
+					}
+					if(!dc.sepSig.isEmpty())
+					{
+						sb.setLength(sb.length() - 1);
+						sb.append(",\"sepExt\":").append(String.format(Locale.US, "%.3f", dc.sepExtSD)).append(",\"sepRow\":").append(dc.sepRow).append(",\"sepSig\":").append(pts(dc.sepSig, 7)).append("}");
 					}
 				}
 				sb.append("]");

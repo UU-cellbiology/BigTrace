@@ -64,6 +64,12 @@ public class FilamentResolver < T extends RealType< T > >
 	public int ALONE = 0;
 	public double MASK_SD = 1.5;
 
+	//------------------ separation after a stepper stop
+	/** when the stepper stopped before a separation point was found (or the trigger is a stall), the stretch goes on in a straight
+	 * line to the point SEP_EXT_SD SDs from the entry along its heading, which becomes the separation point (unless the stop is
+	 * already as far from the entry); 0: off, the stretch ends where the stepper stopped **/
+	public double SEP_EXT_SD = 0;
+
 	//------------------ bridge
 	public boolean bBridge = true;
 	public double CONE_DEG = 45;
@@ -102,6 +108,13 @@ public class FilamentResolver < T extends RealType< T > >
 	 * beyond the separation point; iTrig, iT, iS: trigger point, entry, separation point **/
 	public JunctionDecision resolve(final List<double[]> pts, final int iTrig, final int iT, final int iS, final String why)
 	{
+		return resolve(pts, iTrig, iT, iS, why, false);
+	}
+
+	/** as above; bStopped: the stepper stopped before a separation point was found (or the trigger is a stall), so the stretch may be
+	 * extended (SEP_EXT_SD) **/
+	public JunctionDecision resolve(final List<double[]> pts, final int iTrig, final int iT, final int iS, final String why, final boolean bStopped)
+	{
 		final long tS = System.nanoTime();
 		fields.units();
 		final double [] arc = JunctionGeometry.arcs(pts);
@@ -110,7 +123,9 @@ public class FilamentResolver < T extends RealType< T > >
 			behind = traceBehind(pts, arc);
 
 		//the junction region: the tube around the stretch and the points of the saliency reference
-		final List<double[]> stretch = pts.subList(iT, iS + 1);
+		final List<double[]> stretch = new ArrayList<>(pts.subList(iT, iS + 1));
+		if(bStopped && SEP_EXT_SD > 0)
+			extendStretch(dc, stretch);
 		for (final double [] q : stretch)
 			dc.stretch.add(q.clone());
 		final MovingBoxLineField< T > fj = junctionField(pts, stretch, iT);
@@ -168,6 +183,33 @@ public class FilamentResolver < T extends RealType< T > >
 		dc.pS = pts.get(iS).clone();
 		dc.t0 = JunctionGeometry.heading(pts, arc, iT, 2 * fields.psf[0]);
 		return dc;
+	}
+
+	/** the stretch after a stepper stop: on from its last point in a straight line, steps of at most 0.5 SD, to the point SEP_EXT_SD SDs
+	 * from the entry along the entry heading t0, the new separation point dc.pS; nothing if the stretch already ends that far from the
+	 * entry **/
+	void extendStretch(final JunctionDecision dc, final List<double[]> stretch)
+	{
+		final double [] tn = new double[3];
+		for (int d = 0; d < 3; d++)
+			tn[d] = dc.t0[d] / fields.psf[d];
+		final double s = SEP_EXT_SD / Math.sqrt(tn[0] * tn[0] + tn[1] * tn[1] + tn[2] * tn[2]);
+		final double [] q = new double[3];
+		for (int d = 0; d < 3; d++)
+			q[d] = dc.p0[d] + s * dc.t0[d];
+		final double [] a = stretch.get(stretch.size() - 1);
+		if(nd(a, dc.p0) >= SEP_EXT_SD)
+			return;
+		final int n = (int) Math.ceil(nd(a, q) / 0.5);
+		for (int k = 1; k <= n; k++)
+		{
+			final double [] x = new double[3];
+			for (int d = 0; d < 3; d++)
+				x[d] = a[d] + (q[d] - a[d]) * k / n;
+			stretch.add(x);
+		}
+		dc.pS = q.clone();
+		dc.sepExtSD = nd(a, q);
 	}
 
 	/** the filament behind the start of the direction: traced BACK_LEN SDs backwards from the start (physical, the start left out) **/
@@ -236,7 +278,7 @@ public class FilamentResolver < T extends RealType< T > >
 	 * CONE_BETA and CONE_SAL and is not on the line of an arm of the pairs paired; null if none **/
 	double [] bridge(final List<double[]> pts, final int iS, final JunctionDecision dc, final List<double[]> L, final List<int[]> paired)
 	{
-		final double [] x0 = pts.get(iS);
+		final double [] x0 = dc.pS;
 		final double [] lo = new double[3], hi = new double[3];
 		search.coneBounds(x0, dc.t0, lo, hi);
 		final MovingBoxLineField< T > fc = fields.region(lo, hi, 0);

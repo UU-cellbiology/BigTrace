@@ -54,9 +54,11 @@ for w, f in zip(W, ['perclick10'] + FS):
          [c for c in ['conn_cats', 'n_comp'] if c in t]
     m = m.merge(t[KEY + cs].rename(columns=lambda c: c if c in KEY else f'{c}_{w}'), on=KEY)
 m['grp'] = m.apply(grp, axis=1)
-m['ok_base'] = [o == OKMAP[x] for o, x in zip(m.out_base, m.role)]
+# a PASS trace that overshoots the far end by at most 2 SDs counts as through (MultiFilamentBench "overshoot", 2026-12-07)
+ok = lambda o, x: o == OKMAP[x] or (x == 'PASS' and o == 'overshoot')
+m['ok_base'] = [ok(o, x) for o, x in zip(m.out_base, m.role)]
 for w in W:
-    m['ok_' + w] = [o == OKMAP[x] for o, x in zip(m['outcome_' + w], m.role)]
+    m['ok_' + w] = [ok(o, x) for o, x in zip(m['outcome_' + w], m.role)]
 print('\nprobes per SNR:', m.groupby('snr').size().to_dict())
 
 rows = []

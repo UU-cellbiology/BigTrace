@@ -32,8 +32,9 @@ for suf, f in W.items():
         m = m.merge(rd(f)[KEY + cols].rename(columns={c: c + suf for c in cols}), on=KEY)
 m = m[m.role != 'PARALLEL'].copy()
 m['grp'] = m.apply(grp, axis=1)
+# a PASS trace that overshoots the far end by at most 2 SDs counts as through (MultiFilamentBench "overshoot", 2026-12-07)
 for c in W:
-    m['ok' + c] = [o == OK.get(r) for o, r in zip(m['outcome' + c], m.role)]
+    m['ok' + c] = [o == OK.get(r) or (r == 'PASS' and o == 'overshoot') for o, r in zip(m['outcome' + c], m.role)]
 
 q = m[m.kind == 'STOP']
 print(f'first decision STOP with ALONE 0: {len(q)} probes', q.alone_a2.value_counts().to_dict())
