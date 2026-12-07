@@ -44,7 +44,7 @@ for L in LS:
     print(f'L {L}: traces with an extension {e.sum()}, in the first decision {f.sum()}; '
           f'extension length (SD) median {m.loc[f, f"sep_ext_sd_{L}"].median():.1f}')
 
-print('\nmulti-filament probes (end-like gaps out), % by outcome (0 = alone2_m1):')
+print('\nmulti-filament probes (long and dim gaps out), % by outcome (0 = alone2_m1):')
 rows = {}
 for w in ['0'] + LS:
     for s in sorted(m.snr.unique()):

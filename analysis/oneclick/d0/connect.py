@@ -14,7 +14,7 @@ from d0lib import grp, KEY, END_LIKE
 OKMAP = {'PASS': 'through', 'END': 'end', 'BRIDGE': 'crossed', 'SINGLE': 'complete'}
 AMBIG = {'bundle joining', 'kiss curving', 'crossing bending'}
 ORDER = ['crossing xy 15-30', 'crossing xy 45-90', 'crossing z', 'crossing 1:2', 'contact ending', 'contact passing',
-         'gap empty', 'gap dim', 'gap empty >= 5 SD', 'gap dim 0.1x >= 5 SD', 'bundle straight', 'kiss straight', 'kiss 3SD', 'bundle joining', 'kiss curving',
+         'gap empty', 'gap dim', 'long and dim gaps', 'bundle straight', 'kiss straight', 'kiss 3SD', 'bundle joining', 'kiss curving',
          'crossing bending', 'end to end', 'single gentle', 'single tight']
 TIME = {'ms', 'dec_ms', 'dec_ms_sum'}
 FS = sys.argv[1:] or ['connect0']
@@ -66,12 +66,12 @@ for snr, q in m.groupby('snr'):
     mu = q[~q.grp.str.startswith('single') & ~q.grp.isin(END_LIKE)]; cl = mu[~mu.grp.isin(AMBIG)]
     si = q[q.grp.str.startswith('single')]; lg = q[q.grp.isin(END_LIKE)]
     r_ = {'SNR': snr}
-    for lab, s in [('multi', mu), ('clear', cl), ('single', si), ('end-like gaps', lg)]:
+    for lab, s in [('multi', mu), ('clear', cl), ('single', si), ('long and dim gaps', lg)]:
         for w in ['base'] + W:
             r_[f'{lab} {w}'] = 100 * s['ok_' + w].mean()
     rows.append(r_)
 print('\nwhole traces (% correct; base = tracer as it is, res = resolver 10 SD; clear = without the three ambiguous situations; '
-      'multi and clear without the end-like gaps (empty or 0.1x, 5 SD or more), reported apart):')
+      'multi and clear without the long and dim gaps (empty or 0.1x, 5 SD or more), reported apart):')
 print(pd.DataFrame(rows).set_index('SNR').T.round(1).to_string())
 
 tb = m.pivot_table(index='grp', columns='snr', values=['ok_' + w for w in ['base'] + W], aggfunc='mean')

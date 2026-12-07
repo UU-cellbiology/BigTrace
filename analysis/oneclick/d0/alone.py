@@ -49,7 +49,7 @@ for c in W:
     if c:
         print(f'case C outcomes, {W[c]}:', q[q.alone_a2 == 'C']['outcome' + c].value_counts().to_dict())
 
-print('\nmulti-filament probes (single curves and end-like gaps out): right; right when a PASS trace that ends past the far end is "off" by at most '
+print('\nmulti-filament probes (single curves and long and dim gaps out): right; right when a PASS trace that ends past the far end is "off" by at most '
       '2 SD of wrong length; wrong joins; stops')
 mu = m[~m.grp.str.startswith('single') & ~m.grp.isin(END_LIKE)]
 rows = []
