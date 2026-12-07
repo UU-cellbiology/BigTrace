@@ -9,12 +9,12 @@ import os as _os, sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))) + '/'
 sys.path.insert(0, ROOT + 'r4')
 import numpy as np, pandas as pd
-from d0lib import grp, KEY, LONG_GAP
+from d0lib import grp, KEY, END_LIKE
 
 OKMAP = {'PASS': 'through', 'END': 'end', 'BRIDGE': 'crossed', 'SINGLE': 'complete'}
 AMBIG = {'bundle joining', 'kiss curving', 'crossing bending'}
 ORDER = ['crossing xy 15-30', 'crossing xy 45-90', 'crossing z', 'crossing 1:2', 'contact ending', 'contact passing',
-         'gap empty', 'gap dim', 'gap empty >= 5 SD', 'bundle straight', 'kiss straight', 'kiss 3SD', 'bundle joining', 'kiss curving',
+         'gap empty', 'gap dim', 'gap empty >= 5 SD', 'gap dim 0.1x >= 5 SD', 'bundle straight', 'kiss straight', 'kiss 3SD', 'bundle joining', 'kiss curving',
          'crossing bending', 'end to end', 'single gentle', 'single tight']
 TIME = {'ms', 'dec_ms', 'dec_ms_sum'}
 FS = sys.argv[1:] or ['connect0']
@@ -63,15 +63,15 @@ print('\nprobes per SNR:', m.groupby('snr').size().to_dict())
 
 rows = []
 for snr, q in m.groupby('snr'):
-    mu = q[~q.grp.str.startswith('single') & (q.grp != LONG_GAP)]; cl = mu[~mu.grp.isin(AMBIG)]
-    si = q[q.grp.str.startswith('single')]; lg = q[q.grp == LONG_GAP]
+    mu = q[~q.grp.str.startswith('single') & ~q.grp.isin(END_LIKE)]; cl = mu[~mu.grp.isin(AMBIG)]
+    si = q[q.grp.str.startswith('single')]; lg = q[q.grp.isin(END_LIKE)]
     r_ = {'SNR': snr}
-    for lab, s in [('multi', mu), ('clear', cl), ('single', si), ('long gap', lg)]:
+    for lab, s in [('multi', mu), ('clear', cl), ('single', si), ('end-like gaps', lg)]:
         for w in ['base'] + W:
             r_[f'{lab} {w}'] = 100 * s['ok_' + w].mean()
     rows.append(r_)
 print('\nwhole traces (% correct; base = tracer as it is, res = resolver 10 SD; clear = without the three ambiguous situations; '
-      'multi and clear without the empty gaps of 5 SD or more, reported as long gap):')
+      'multi and clear without the end-like gaps (empty or 0.1x, 5 SD or more), reported apart):')
 print(pd.DataFrame(rows).set_index('SNR').T.round(1).to_string())
 
 tb = m.pivot_table(index='grp', columns='snr', values=['ok_' + w for w in ['base'] + W], aggfunc='mean')

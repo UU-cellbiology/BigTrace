@@ -6,7 +6,7 @@ import os as _os, sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))) + '/'
 sys.path.insert(0, ROOT + 'r4')
 import pandas as pd
-from d0lib import grp, KEY, LONG_GAP
+from d0lib import grp, KEY, END_LIKE
 
 OKMAP = {'PASS': 'through', 'END': 'end', 'BRIDGE': 'crossed', 'SINGLE': 'complete'}
 ok = lambda o, x: o == OKMAP[x] or (x == 'PASS' and o == 'overshoot')
@@ -33,7 +33,7 @@ for L in LS:
     m = m.merge(t[KEY + ['outcome', 'kind', 'alone', 'n_ext', 'sep_ext_sd']].rename(
         columns=lambda c: c if c in KEY else f'{c}_{L}'), on=KEY)
 m['grp'] = m.apply(grp, axis=1)
-multi = ~m.grp.str.startswith('single') & (m.grp != LONG_GAP)
+multi = ~m.grp.str.startswith('single') & ~m.grp.isin(END_LIKE)
 for w in ['0'] + LS:
     m[f'cat_{w}'] = [cat(o, x) for o, x in zip(m[f'out_{w}' if w == '0' else f'outcome_{w}'], m.role)]
 
@@ -44,7 +44,7 @@ for L in LS:
     print(f'L {L}: traces with an extension {e.sum()}, in the first decision {f.sum()}; '
           f'extension length (SD) median {m.loc[f, f"sep_ext_sd_{L}"].median():.1f}')
 
-print('\nmulti-filament probes (empty gaps of 5 SD or more out), % by outcome (0 = alone2_m1):')
+print('\nmulti-filament probes (end-like gaps out), % by outcome (0 = alone2_m1):')
 rows = {}
 for w in ['0'] + LS:
     for s in sorted(m.snr.unique()):
