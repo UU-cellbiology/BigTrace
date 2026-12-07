@@ -102,7 +102,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 				junction(i, tr.why.get(i));
 				continue;
 			}
-			if(core.resolver.ENTRY_BACK_SD > 0)
+			if(core.resolver.ENTRY_BACK_SD > 0 && !core.resolver.ENTRY_BACK_HEADING)
 			{
 				emitHeld();
 				continue;
@@ -119,7 +119,9 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 		final boolean bStall = why.equals("stall");
 		final Stop stallReason = core.stopReason;
 		refSep = Double.NaN;
-		final int iT = entry(iTrig, why);
+		final int iE = entry(iTrig, why);
+		final boolean bHeadOnly = core.resolver.ENTRY_BACK_HEADING;
+		final int iT = bHeadOnly ? iTrig : iE;
 		int iS;
 		Stop stepperStop = bStall ? core.stopReason : null;
 		boolean bFollowStopped = false;
@@ -137,7 +139,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 			if(stepperStop == null)
 				stepperStop = leaveJunction(iT, iS);
 		}
-		final JunctionDecision dc = core.resolver.resolve(tr.phys, iTrig, iT, iS, why, bStall || bFollowStopped);
+		final JunctionDecision dc = core.resolver.resolve(tr.phys, iTrig, iT, iS, why, bStall || bFollowStopped, iE);
 		core.decisions.add(dc);
 		if(core.bJoinDiag)
 			separationSignals(dc, iTrig, iS);
@@ -184,7 +186,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 		final double back = core.resolver.ENTRY_BACK_SD;
 		if(back <= 0 || !why.contains("mu1"))
 			return iTrig;
-		final int iMin = Math.max(iResume, nEmitted - 1);
+		final int iMin = core.resolver.ENTRY_BACK_HEADING ? iResume : Math.max(iResume, nEmitted - 1);
 		int iE = iTrig;
 		while (iE > iMin && tr.arc.get(iTrig) - tr.arc.get(iE) < back * sd())
 			iE--;

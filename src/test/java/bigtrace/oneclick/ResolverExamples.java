@@ -52,8 +52,9 @@ public class ResolverExamples
 				nAlone = Integer.parseInt(args[++i]);
 				continue;
 			}
-			if(args[i].equals("-eback"))
+			if(args[i].equals("-eback") || args[i].equals("-ebackhead"))
 			{
+				bEBackHead = args[i].equals("-ebackhead");
 				dEBack = Double.parseDouble(args[++i]);
 				continue;
 			}
@@ -122,6 +123,7 @@ public class ResolverExamples
 	static double dSepExt = 0;
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
 	static double dEBack = 0;
+	static boolean bEBackHead = false;
 
 	/** -eig: the tube saliency and hessian eigenvalues of the first 3 decisions (tubeSaliency) **/
 	static boolean bEig = false;
@@ -192,6 +194,7 @@ public class ResolverExamples
 			core.resolver.MASK_SD = dMaskSD;
 			core.resolver.SEP_EXT_SD = dSepExt;
 			core.resolver.ENTRY_BACK_SD = dEBack;
+			core.resolver.ENTRY_BACK_HEADING = bEBackHead;
 			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))
 			{

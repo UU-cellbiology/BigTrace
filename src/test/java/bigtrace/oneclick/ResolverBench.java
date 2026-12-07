@@ -39,7 +39,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * -sepext L: after a stepper stop the stretch goes on straight to L SDs from the entry (FilamentResolver.SEP_EXT_SD); columns
  * sep_ext_sd (first decision, the length added, PSF SDs) and n_ext (decisions extended)
  * -eback b: with mu1 among the signals that fired, the entry b SDs of trace before the trigger point (FilamentResolver.ENTRY_BACK_SD);
- * columns eback (first decision moved back: 1, else 0) and n_eback (decisions moved back)
+ * columns eback (first decision moved back: 1, else 0) and n_eback (decisions moved back). -ebackhead b: only the heading is taken
+ * there, the entry stays at the trigger point (FilamentResolver.ENTRY_BACK_HEADING)
  * -alone n, -masksd r: the entry left alone (FilamentResolver.ALONE, MASK_SD); with -connect the columns alone (A, B, C) and escaped
  * (MASKED: the stepper left the tube) of the first decision, and the MASKED decisions of the trace and how many escaped.
  * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] [-sato alpha] [-alone n] [-masksd r] **/
@@ -72,6 +73,7 @@ public class ResolverBench
 				case "-masksd": dMaskSD = Double.parseDouble(args[++i]); break;
 				case "-sepext": dSepExt = Double.parseDouble(args[++i]); break;
 				case "-eback": dEBack = Double.parseDouble(args[++i]); break;
+				case "-ebackhead": dEBack = Double.parseDouble(args[++i]); bEBackHead = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -138,6 +140,7 @@ public class ResolverBench
 	static double dSepExt = 0;
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
 	static double dEBack = 0;
+	static boolean bEBackHead = false;
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -159,6 +162,7 @@ public class ResolverBench
 		core.resolver.MASK_SD = dMaskSD;
 		core.resolver.SEP_EXT_SD = dSepExt;
 		core.resolver.ENTRY_BACK_SD = dEBack;
+		core.resolver.ENTRY_BACK_HEADING = bEBackHead;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{
@@ -252,8 +256,9 @@ public class ResolverBench
 			{
 				int nb = 0;
 				for (final JunctionDecision d : core.decisions)
-					nb += d.iT < d.iTrig ? 1 : 0;
-				sb.append(String.format(Locale.US, ",%s,%d", core.decisions.isEmpty() ? "" : (core.decisions.get(0).iT < core.decisions.get(0).iTrig ? "1" : "0"), nb));
+					nb += Math.min(d.iT, d.iH) < d.iTrig ? 1 : 0;
+				sb.append(String.format(Locale.US, ",%s,%d", core.decisions.isEmpty() ? "" :
+					(Math.min(core.decisions.get(0).iT, core.decisions.get(0).iH) < core.decisions.get(0).iTrig ? "1" : "0"), nb));
 			}
 			w.println(sb);
 			if(wj != null)

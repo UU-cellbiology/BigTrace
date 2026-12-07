@@ -13,6 +13,8 @@ public class JunctionDecision
 	public Kind kind;
 	/** trigger point, entry, separation point (indices into the trace of the direction); the trigger's signals ("stall" for a stall) **/
 	public int iTrig, iT, iS;
+	/** the point whose heading is the entry's (iT unless FilamentResolver.ENTRY_BACK_HEADING) **/
+	public int iH;
 	public String why;
 	/** arc length of the trace at the trigger point, and from the entry to the separation point (physical) **/
 	public double arcTrig, arcFollow;

@@ -76,6 +76,9 @@ public class FilamentResolver < T extends RealType< T > >
 	 * last junction); the trace is cut back to it for a join or a stop. While on, JunctionStepper returns points only once the trace is
 	 * this far past them. 0: off, the entry is the trigger point (JunctionBench -eback) **/
 	public double ENTRY_BACK_SD = 0;
+	/** with ENTRY_BACK_SD: only the heading is taken there (the chord over the 2 SDs before that point); the entry, the stretch and the
+	 * trace stay at the trigger point, and points are returned at once **/
+	public boolean ENTRY_BACK_HEADING = false;
 
 	//------------------ bridge
 	public boolean bBridge = true;
@@ -122,10 +125,17 @@ public class FilamentResolver < T extends RealType< T > >
 	 * extended (SEP_EXT_SD) **/
 	public JunctionDecision resolve(final List<double[]> pts, final int iTrig, final int iT, final int iS, final String why, final boolean bStopped)
 	{
+		return resolve(pts, iTrig, iT, iS, why, bStopped, iT);
+	}
+
+	/** as above; iH: the point whose heading is the entry's (iT, or before it with ENTRY_BACK_HEADING) **/
+	public JunctionDecision resolve(final List<double[]> pts, final int iTrig, final int iT, final int iS, final String why, final boolean bStopped,
+			final int iH)
+	{
 		final long tS = System.nanoTime();
 		fields.units();
 		final double [] arc = JunctionGeometry.arcs(pts);
-		final JunctionDecision dc = newDecision(pts, arc, iTrig, iT, iS, why);
+		final JunctionDecision dc = newDecision(pts, arc, iTrig, iT, iS, why, iH);
 		if(behind == null)
 			behind = traceBehind(pts, arc);
 
@@ -176,7 +186,8 @@ public class FilamentResolver < T extends RealType< T > >
 	}
 
 	/** the decision's record of the junction: indices, arcs, entry point and heading, separation point **/
-	JunctionDecision newDecision(final List<double[]> pts, final double [] arc, final int iTrig, final int iT, final int iS, final String why)
+	JunctionDecision newDecision(final List<double[]> pts, final double [] arc, final int iTrig, final int iT, final int iS, final String why,
+			final int iH)
 	{
 		final JunctionDecision dc = new JunctionDecision();
 		dc.iTrig = iTrig;
@@ -188,7 +199,8 @@ public class FilamentResolver < T extends RealType< T > >
 		dc.arcFollow = arc[iS] - arc[iT];
 		dc.p0 = pts.get(iT).clone();
 		dc.pS = pts.get(iS).clone();
-		dc.t0 = JunctionGeometry.heading(pts, arc, iT, 2 * fields.psf[0]);
+		dc.t0 = JunctionGeometry.heading(pts, arc, iH, 2 * fields.psf[0]);
+		dc.iH = iH;
 		return dc;
 	}
 
