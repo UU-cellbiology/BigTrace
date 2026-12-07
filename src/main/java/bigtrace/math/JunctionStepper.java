@@ -131,6 +131,10 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 				bJunctionStop = true;
 				core.stopReason = bStall ? stallReason : Stop.JUNCTION;
 				break;
+			case MASKED:
+				truncate(iT + 1);
+				maskedStepper(dc);
+				break;
 			case ARM:
 			case BRIDGE:
 				if(core.bJoinDiag)
@@ -220,6 +224,51 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 		return null;
 	}
 
+	/** MASKED: the stepper from the entry (the current point) with the line points within MASK_SD of the paired paths not used, until
+	 * it stops (the end: a junction stop there) or is farther than R_TUBE + STEPPER_SD + 1 SDs from the stretch (it escaped: tracing
+	 * goes on, the trigger starts again) **/
+	void maskedStepper(final JunctionDecision dc)
+	{
+		final FilamentResolver< T > r = core.resolver;
+		final List<double[]> mask = dc.mask;
+		core.junctionMask = x -> {
+			final double [] p = core.physOf(x);
+			for (final double [] q : mask)
+				if(r.nd(p, q) <= r.MASK_SD)
+					return true;
+			return false;
+		};
+		core.trigger.reset();
+		core.observeTrigger();
+		try
+		{
+			for (int n = 0; n < 5000; n++)
+			{
+				if(core.stepPlain() == null)
+				{
+					bJunctionStop = true;
+					core.stopReason = Stop.JUNCTION;
+					return;
+				}
+				final double [] p = tr.phys.get(tr.last());
+				double dMin = Double.POSITIVE_INFINITY;
+				for (final double [] s : dc.stretch)
+					dMin = Math.min(dMin, r.nd(p, s));
+				if(dMin > r.R_TUBE + r.STEPPER_SD + 1)
+				{
+					dc.escaped = true;
+					break;
+				}
+			}
+		}
+		finally
+		{
+			core.junctionMask = null;
+		}
+		resumeTrigger();
+		bStallDone = false;
+	}
+
 	/** the trigger starts again at the current point **/
 	void resumeTrigger()
 	{
@@ -228,7 +277,8 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 		iResume = tr.last();
 	}
 
-	/** removes the points from index i on from the trace (and the traced points); the last point left is the current one **/
+	/** removes the points from index i on from the trace (and the traced points); the last point left is the current one, with its
+	 * line direction **/
 	void truncate(final int i)
 	{
 		while (tr.size() > i)
@@ -237,6 +287,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 			tr.removeLast();
 		}
 		System.arraycopy(tr.grid.get(tr.last()), 0, core.pos, 0, 3);
+		System.arraycopy(tr.dir.get(tr.last()), 0, core.dir, 0, 3);
 	}
 
 	/** joins the current point (heading t0) to target (physical) by a cubic Hermite curve that leaves along t0 and arrives along
@@ -315,13 +366,13 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	void record()
 	{
 		final FilamentTrigger t = core.trigger;
-		tr.add(core.pos, core.physOf(core.pos), new double [] {t.mu1, t.A, t.ic, t.icRef}, t.fired ? t.reason : "");
+		tr.add(core.pos, core.physOf(core.pos), new double [] {t.mu1, t.A, t.ic, t.icRef}, t.fired ? t.reason : "", core.dir);
 	}
 
 	/** adds the current point without signals (a joining curve) **/
 	void recordPlain()
 	{
-		tr.add(core.pos, core.physOf(core.pos), new double [] {Double.NaN, Double.NaN, Double.NaN, Double.NaN}, "");
+		tr.add(core.pos, core.physOf(core.pos), new double [] {Double.NaN, Double.NaN, Double.NaN, Double.NaN}, "", core.dir);
 	}
 
 	//------------------ diagnostics (OneClickCore.bJoinDiag), observe-only

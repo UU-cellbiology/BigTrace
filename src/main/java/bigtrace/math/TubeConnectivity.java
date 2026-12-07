@@ -13,7 +13,9 @@ import net.imglib2.type.numeric.RealType;
  * the tube, and the path between two of them.
  * <ul>
  * <li>The tube: the voxels of the field (the trace's grid) within R_TUBE + TUBE_TOL SDs of the stretch; a voxel is non-empty if its
- * saliency is above CONNECT_FRAC salRef (0: any saliency; it is exactly 0 off ridges).</li>
+ * line measure is above CONNECT_FRAC times the measure's reference (0: any; both measures are exactly 0 off ridges). The measure is the
+ * saliency (reference salRef), or with CONNECT_SATO the line measure of Sato et al. 1998 with alpha = CONNECT_SATO (reference: its
+ * median at the reference points of the trace, as salRef).</li>
  * <li>Nodes (the entry, the arms): the node's voxel, or if that is empty the most salient non-empty voxel next to it.</li>
  * <li>Components: of the non-empty voxels, 26-neighbourhood; two nodes are connected if they are in one component.</li>
  * <li>Path: the cheapest between two connected nodes (Dijkstra, 26-neighbourhood), cost of a step its length in SDs times
@@ -36,13 +38,31 @@ class TubeConnectivity < T extends RealType< T > >
 	final int [] comp;
 	float sMax = 0;
 
-	/** f: the field over the junction; stretch: the tube's axis (physical); nodes {x, y, z, ...} (physical) **/
+	/** the Sato measure's alpha, NaN: the saliency **/
+	final double satoAlpha;
+	/** the measure's reference **/
+	final double ref;
+	private final double [] h = new double[6];
+
+	/** f: the field over the junction; stretch: the tube's axis (physical); salRef: the saliency reference, refPts: the trace points
+	 * it was taken from (physical); nodes {x, y, z, ...} (physical) **/
 	TubeConnectivity(final FilamentResolver< T > r, final MovingBoxLineField< T > f_, final List<double[]> stretch, final double salRef,
-			final List<double[]> nodes)
+			final List<double[]> refPts, final List<double[]> nodes)
 	{
 		img = r.fields;
 		f = f_;
 		pathEps = r.PATH_EPS;
+		satoAlpha = r.CONNECT_SATO;
+		if(Double.isNaN(satoAlpha))
+			ref = salRef;
+		else
+		{
+			final double [] m = new double[refPts.size()];
+			for (int k = 0; k < m.length; k++)
+				m[k] = measure(img.gridVoxel(refPts.get(k)));
+			Arrays.sort(m);
+			ref = m[m.length / 2];
+		}
 		final double [] lo = new double[3], hi = new double[3];
 		img.bounds(stretch, r.R_TUBE + 1, lo, hi);
 		img.voxelRange(f, lo, hi, vMin, vMax);
@@ -54,7 +74,7 @@ class TubeConnectivity < T extends RealType< T > >
 		ok = new boolean[nv];
 		lab = new int[nv];
 		Arrays.fill(lab, -1);
-		final double thr = r.CONNECT_FRAC * salRef, rMax = r.R_TUBE + r.TUBE_TOL;
+		final double thr = r.CONNECT_FRAC * ref, rMax = r.R_TUBE + r.TUBE_TOL;
 		final long [] v = new long[3];
 		for (int i = 0; i < nv; i++)
 		{
@@ -69,7 +89,7 @@ class TubeConnectivity < T extends RealType< T > >
 				}
 			if(!bIn)
 				continue;
-			final double s = f.saliencyAtVoxel(v);
+			final double s = measure(v);
 			sal[i] = (float) s;
 			ok[i] = s > thr;
 			if(ok[i])
@@ -90,6 +110,16 @@ class TubeConnectivity < T extends RealType< T > >
 				fill(node[k], nLab++);
 			comp[k] = lab[node[k]];
 		}
+	}
+
+	/** the line measure at the voxel v **/
+	double measure(final long [] v)
+	{
+		if(Double.isNaN(satoAlpha))
+			return f.saliencyAtVoxel(v);
+		if(!f.hessianAtVoxel(v, h))
+			return 0.0;
+		return SteerableLineFilter.sato(h, satoAlpha, 1, 1);
 	}
 
 	/** nodes a and b are in one component **/

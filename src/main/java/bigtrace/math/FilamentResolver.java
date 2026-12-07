@@ -56,6 +56,13 @@ public class FilamentResolver < T extends RealType< T > >
 	public boolean bConnect = false;
 	public double CONNECT_FRAC = 0;
 	public double PATH_EPS = 0.05;
+	/** connectivity on the line measure of Sato et al. 1998 with this alpha (gammas 1) instead of the saliency; NaN: the saliency **/
+	public double CONNECT_SATO = Double.NaN;
+	/** with connectivity, the entry left alone (no partner): 0 stop at the entry; 1 keep the stepper's points; 2 keep them if no arm is
+	 * connected to the entry (no arms, or none in the entry's component), else run the stepper again from the entry with the paths
+	 * between the paired arms masked (MASK_SD) until it stops or leaves the tube **/
+	public int ALONE = 0;
+	public double MASK_SD = 1.5;
 
 	//------------------ bridge
 	public boolean bBridge = true;
@@ -123,7 +130,7 @@ public class FilamentResolver < T extends RealType< T > >
 		TubeConnectivity< T > cn = null;
 		if(bConnect)
 		{
-			cn = new TubeConnectivity<>(this, fj, stretch, dc.salRef, L);
+			cn = new TubeConnectivity<>(this, fj, stretch, dc.salRef, pts.subList(Math.max(0, iT - SAL_REF_POINTS), iT + 1), L);
 			dc.comp = cn.comp;
 			for (int i = 0; i < L.size(); i++)
 				for (int j = i + 1; j < L.size(); j++)
@@ -140,6 +147,8 @@ public class FilamentResolver < T extends RealType< T > >
 		if(dc.choice < 0 && bBridge && !bConnect)
 			dc.bridge = bridge(pts, iS, dc, L, m.armPairs());
 		decide(dc, m, cn);
+		if(cn != null && dc.choice < 0 && dc.kind == JunctionDecision.Kind.STOP && ALONE > 0)
+			entryAlone(dc, m, cn);
 		dc.ms = (System.nanoTime() - tS) / 1e6;
 		return dc;
 	}
@@ -296,6 +305,32 @@ public class FilamentResolver < T extends RealType< T > >
 		{
 			dc.target = new double [] {dc.bridge[0], dc.bridge[1], dc.bridge[2]};
 			dc.targetDir = new double [] {dc.bridge[3], dc.bridge[4], dc.bridge[5]};
+		}
+	}
+
+	/** the entry left alone with connectivity (ALONE 1, 2): keep the stepper's points (KEEP), or (ALONE 2, arms connected to the entry)
+	 * MASKED with the paths between the arms paired by the cheapest pairing **/
+	void entryAlone(final JunctionDecision dc, final ArmMatching m, final TubeConnectivity< T > cn)
+	{
+		boolean bConn = false;
+		for (int k = 0; k < dc.arms.size(); k++)
+			bConn |= cn.connected(0, k + 1);
+		dc.alone = dc.arms.isEmpty() ? "A" : bConn ? "C" : "B";
+		dc.arm = dc.stepperArm;
+		if(ALONE == 1 || !bConn)
+		{
+			dc.kind = JunctionDecision.Kind.KEEP;
+			return;
+		}
+		dc.kind = JunctionDecision.Kind.MASKED;
+		dc.mask = new ArrayList<>();
+		for (final int [] pr : m.armPairs())
+		{
+			final List<double[]> p = cn.path(pr[0], pr[1]);
+			if(p != null)
+				dc.mask.addAll(p);
+			for (final int a : pr)
+				dc.mask.add(dc.arms.get(a - 1));
 		}
 	}
 

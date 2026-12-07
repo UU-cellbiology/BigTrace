@@ -12,6 +12,8 @@ class DirectionTrace
 	final ArrayList<Double> arc = new ArrayList<>();
 	final ArrayList<double[]> sig = new ArrayList<>();
 	final ArrayList<String> why = new ArrayList<>();
+	/** the line direction at each point (physical, unit, along the tracing) **/
+	final ArrayList<double[]> dir = new ArrayList<>();
 
 	void clear()
 	{
@@ -20,6 +22,7 @@ class DirectionTrace
 		arc.clear();
 		sig.clear();
 		why.clear();
+		dir.clear();
 	}
 
 	int size()
@@ -33,8 +36,9 @@ class DirectionTrace
 	}
 
 	/** adds a point: g working voxels, p physical **/
-	void add(final double [] g, final double [] p, final double [] signals, final String reason)
+	void add(final double [] g, final double [] p, final double [] signals, final String reason, final double [] direction)
 	{
+		dir.add(direction.clone());
 		arc.add(phys.isEmpty() ? 0.0 : arc.get(arc.size() - 1) + Math.sqrt(JunctionGeometry.d2(p, phys.get(phys.size() - 1))));
 		grid.add(g.clone());
 		phys.add(p);
@@ -50,5 +54,6 @@ class DirectionTrace
 		arc.remove(k);
 		sig.remove(k);
 		why.remove(k);
+		dir.remove(k);
 	}
 }

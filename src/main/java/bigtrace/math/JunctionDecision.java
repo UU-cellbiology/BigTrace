@@ -7,8 +7,9 @@ import java.util.List;
  * the join (OneClickCore.bJoinDiag). Positions physical, distances in PSF SDs. **/
 public class JunctionDecision
 {
-	/** KEEP: the stepper's points stand; ARM: on along another arm; BRIDGE: across a gap to a cone candidate; STOP: at the entry **/
-	public enum Kind { KEEP, ARM, BRIDGE, STOP }
+	/** KEEP: the stepper's points stand; ARM: on along another arm; BRIDGE: across a gap to a cone candidate; STOP: at the entry;
+	 * MASKED: the stepper again from the entry, the paths between paired arms masked (FilamentResolver.ALONE 2) **/
+	public enum Kind { KEEP, ARM, BRIDGE, STOP, MASKED }
 	public Kind kind;
 	/** trigger point, entry, separation point (indices into the trace of the direction); the trigger's signals ("stall" for a stall) **/
 	public int iTrig, iT, iS;
@@ -50,6 +51,13 @@ public class JunctionDecision
 	public int [] comp;
 	/** the path from the entry to the arm joined (ARM; physical, grid voxels, the entry's voxel left out) **/
 	public List<double[]> path;
+	/** the entry left alone (FilamentResolver.ALONE): "A" no arms, "B" no arm connected to the entry, "C" connected arms but the
+	 * entry left alone by the pairing; "" otherwise **/
+	public String alone = "";
+	/** MASKED: the points of the paths between the paired arms (physical); the stepper may not come within MASK_SD of them **/
+	public List<double[]> mask;
+	/** MASKED: the stepper left the tube (and tracing went on), else it stopped inside **/
+	public boolean escaped;
 
 	//------------------ diagnostics of a join (ARM, BRIDGE; OneClickCore.bJoinDiag, observe-only)
 

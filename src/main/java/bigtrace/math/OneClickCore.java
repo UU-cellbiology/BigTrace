@@ -81,6 +81,9 @@ public class OneClickCore < T extends RealType< T > >
 	/** if not null, voxels where it is true are not used (existing ROIs) **/
 	public Predicate<long[]> occupied = null;
 
+	/** during a junction (JunctionStepper, MASKED): line points (working voxels) where it is true are not used **/
+	Predicate<double[]> junctionMask = null;
+
 	/** if not null, the candidates of each step are reported to it (debugging, the harness) **/
 	public java.util.function.Consumer<String> log = null;
 
@@ -509,6 +512,11 @@ public class OneClickCore < T extends RealType< T > >
 				continue;
 			}
 			if(occupied != null && occupied.test(nr))
+			{
+				reason = later(reason, Stop.MASK);
+				continue;
+			}
+			if(junctionMask != null && junctionMask.test(lp.x))
 			{
 				reason = later(reason, Stop.MASK);
 				continue;

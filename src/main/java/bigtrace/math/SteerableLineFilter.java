@@ -130,6 +130,26 @@ public class SteerableLineFilter
 		}
 	}
 
+	/** the line measure of Sato et al. 1998 (Medical Image Analysis 2(2), equation 16) from the hessian h (xx,xy,xz,yy,yz,zz): with the
+	 * eigenvalues l1 >= l2 >= l3, |l3| (l2/l3)^g23 (1 + l1/|l2|)^g12 if l3 < l2 < l1 <= 0, |l3| (l2/l3)^g23 (1 - alpha l1/|l2|)^g12
+	 * if l3 < l2 < 0 < l1 < |l2|/alpha, 0 otherwise. Unlike saliency, a positive curvature along the line (l1 > 0, e.g. on the flank of
+	 * another line) is tolerated up to |l2|/alpha **/
+	public static double sato(final double [] h, final double alpha, final double g12, final double g23)
+	{
+		final double [] w = new double[3];
+		final double [][] V = new double[3][3];
+		eigenSym3(h, w, V);
+		java.util.Arrays.sort(w);
+		final double l1 = w[2], l2 = w[1], l3 = w[0];
+		if(!(l2 < 0) || !(l3 < l2 || l3 == l2))
+			return 0.0;
+		final double a2 = -l2;
+		final double wt = l1 <= 0 ? 1 + l1 / a2 : 1 - alpha * l1 / a2;
+		if(!(wt > 0))
+			return 0.0;
+		return -l3 * Math.pow(l2 / l3, g23) * Math.pow(wt, g12);
+	}
+
 	/** line saliency and direction from the hessian h (xx,xy,xz,yy,yz,zz),
 	 * the same as EigenValVecSymmDecomposition.computeVectorWeight:
 	 * direction = eigenvector of the smallest |eigenvalue| (written to vecOut, unit, may be null),

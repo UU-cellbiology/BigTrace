@@ -47,6 +47,21 @@ public class ResolverExamples
 				bEig = true;
 				continue;
 			}
+			if(args[i].equals("-alone"))
+			{
+				nAlone = Integer.parseInt(args[++i]);
+				continue;
+			}
+			if(args[i].equals("-masksd"))
+			{
+				dMaskSD = Double.parseDouble(args[++i]);
+				continue;
+			}
+			if(args[i].equals("-sato"))
+			{
+				dSato = Double.parseDouble(args[++i]);
+				continue;
+			}
 			if(args[i].equals("-connect"))
 			{
 				dConnect = Double.parseDouble(args[++i]);
@@ -88,6 +103,11 @@ public class ResolverExamples
 
 	/** connectivity of the resolved trace (FilamentResolver.CONNECT_FRAC), NaN off **/
 	static double dConnect = Double.NaN;
+	/** connectivity on the Sato measure with this alpha, NaN: the saliency **/
+	static double dSato = Double.NaN;
+	/** the entry left alone (FilamentResolver.ALONE, MASK_SD) **/
+	static int nAlone = 0;
+	static double dMaskSD = 1.5;
 
 	/** -eig: the tube saliency and hessian eigenvalues of the first 3 decisions (tubeSaliency) **/
 	static boolean bEig = false;
@@ -153,6 +173,9 @@ public class ResolverExamples
 			core.resolver.bConnect = mode == 1 && !Double.isNaN(dConnect);
 			if(core.resolver.bConnect)
 				core.resolver.CONNECT_FRAC = dConnect;
+			core.resolver.CONNECT_SATO = dSato;
+			core.resolver.ALONE = nAlone;
+			core.resolver.MASK_SD = dMaskSD;
 			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))
 			{
@@ -192,7 +215,8 @@ public class ResolverExamples
 					if(dc.comp != null)
 					{
 						sb.setLength(sb.length() - 1);
-						sb.append(",\"comp\":").append(Arrays.toString(dc.comp)).append(",\"path\":").append(dc.path == null ? "null" : pts(dc.path, 1)).append("}");
+						sb.append(",\"comp\":").append(Arrays.toString(dc.comp)).append(",\"path\":").append(dc.path == null ? "null" : pts(dc.path, 1))
+								.append(",\"alone\":\"" + dc.alone + "\",\"escaped\":" + dc.escaped + ",\"mask\":").append(dc.mask == null ? "null" : pts(dc.mask, 1)).append("}");
 					}
 					if(dc.comp != null || (bEig && j < 3))
 					{

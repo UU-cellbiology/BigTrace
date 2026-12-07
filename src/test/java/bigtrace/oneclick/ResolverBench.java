@@ -35,7 +35,10 @@ import net.imglib2.type.numeric.real.FloatType;
  * -connect frac: connectivity through the tube (FilamentResolver.bConnect, CONNECT_FRAC = frac): only arms joined through non-empty
  * voxels are paired, the entry joins its arm along the path, no bridge; decisions.csv then also holds, for the first decision, the
  * arms in the entry's component (conn_cats) and the number of components among the entry and the arms (n_comp).
- * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] **/
+ * -sato alpha: connectivity on the line measure of Sato et al. 1998 (FilamentResolver.CONNECT_SATO) instead of the saliency.
+ * -alone n, -masksd r: the entry left alone (FilamentResolver.ALONE, MASK_SD); with -connect the columns alone (A, B, C) and escaped
+ * (MASKED: the stepper left the tube) of the first decision, and the MASKED decisions of the trace and how many escaped.
+ * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] [-sato alpha] [-alone n] [-masksd r] **/
 public class ResolverBench
 {
 	static final double SD = MultiFilamentCases.SD;
@@ -60,6 +63,9 @@ public class ResolverBench
 				case "-dets": sDets = args[++i]; break;
 				case "-rtube": dRTube = Double.parseDouble(args[++i]); break;
 				case "-connect": dConnect = Double.parseDouble(args[++i]); break;
+				case "-sato": dSato = Double.parseDouble(args[++i]); break;
+				case "-alone": nAlone = Integer.parseInt(args[++i]); break;
+				case "-masksd": dMaskSD = Double.parseDouble(args[++i]); break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -79,7 +85,7 @@ public class ResolverBench
 						+ "x,y,z,dx,dy,dz,dist,sal_rel,mu1,bright,nb2,nb3,nb4,n_fil_near,d_end");
 			w.println("family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role,det,outcome,stop,points,wrong_sd,ms,n_dec,"
 					+ "trig_arc_sd,trig_why,follow_sd,n_arms,arm_cats,stepper_cat,choice_cat,final_cat,kind,margin,trusted,dec_ms,sal_ref,dec_ms_sum"
-					+ (Double.isNaN(dConnect) ? "" : ",conn_cats,n_comp"));
+					+ (Double.isNaN(dConnect) ? "" : ",conn_cats,n_comp,alone,escaped,n_masked,n_escaped"));
 			for (int ds = 0; ds < MultiFilamentCases.DATA.length; ds++)
 			{
 				if(!datas.contains(MultiFilamentCases.DATA[ds]))
@@ -115,6 +121,11 @@ public class ResolverBench
 	static double dRTube = 5;
 	/** connectivity (-connect): CONNECT_FRAC, NaN off **/
 	static double dConnect = Double.NaN;
+	/** connectivity on the Sato measure with this alpha (-sato), NaN: the saliency **/
+	static double dSato = Double.NaN;
+	/** the entry left alone (-alone, FilamentResolver.ALONE) and the mask radius (-masksd, MASK_SD) **/
+	static int nAlone = 0;
+	static double dMaskSD = 1.5;
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -131,6 +142,9 @@ public class ResolverBench
 		core.resolver.bConnect = !Double.isNaN(dConnect);
 		if(core.resolver.bConnect)
 			core.resolver.CONNECT_FRAC = dConnect;
+		core.resolver.CONNECT_SATO = dSato;
+		core.resolver.ALONE = nAlone;
+		core.resolver.MASK_SD = dMaskSD;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{
@@ -187,7 +201,8 @@ public class ResolverBench
 				final String fin;
 				switch (dc.kind)
 				{
-					case KEEP: case ARM: fin = cats[dc.arm]; break;
+					case KEEP: case ARM: fin = dc.arm >= 0 ? cats[dc.arm] : "none"; break;
+					case MASKED: fin = "masked"; break;
 					case BRIDGE: fin = cat(c, p, dc.bridge, sRef, ownSide); break;
 					default: fin = "stop";
 				}
@@ -200,7 +215,17 @@ public class ResolverBench
 				msSum += d.ms;
 			sb.append(String.format(Locale.US, ",%.1f", msSum));
 			if(!Double.isNaN(dConnect))
-				sb.append(core.decisions.isEmpty() || core.decisions.get(0).comp == null ? ",," : connCols(c, p, core.decisions.get(0)));
+			{
+				sb.append(core.decisions.isEmpty() || core.decisions.get(0).comp == null ? ",,,," : connCols(c, p, core.decisions.get(0)));
+				int nm = 0, ne = 0;
+				for (final JunctionDecision d : core.decisions)
+					if(d.kind == JunctionDecision.Kind.MASKED)
+					{
+						nm++;
+						ne += d.escaped ? 1 : 0;
+					}
+				sb.append("," + nm + "," + ne);
+			}
 			w.println(sb);
 			if(wj != null)
 				writeJoins(c, p, k, snr, seed, r, core.decisions);
@@ -226,7 +251,7 @@ public class ResolverBench
 			if(j > 0 && dc.comp[0] >= 0 && dc.comp[j] == dc.comp[0])
 				conn.add(cat(c, p, dc.arms.get(j - 1), sRef, ownSide));
 		}
-		return "," + String.join(" ", conn) + "," + comps.size();
+		return "," + String.join(" ", conn) + "," + comps.size() + "," + dc.alone + "," + (dc.escaped ? 1 : 0);
 	}
 
 	static double [] sRefOf(final MCase c, final Probe p, final JunctionDecision dc)
