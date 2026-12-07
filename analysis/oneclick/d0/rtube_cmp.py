@@ -2,8 +2,9 @@
 1.0 SD, Sato connectivity (alpha 0.5, above 0.2), per click: ResolverBench -rtube R -arms -joins -snr 0,3,6 -perclick -connect 0.2
 -sato 0.5 -alone 2 -masksd 1 -sepext L -out d0/sepext<L>_r<R> (R 10: d0/sepext<L>; L 0, R 10: d0/alone2_m1).
 Against the tracer as it is (r1/perclick) and R 10 + L 6. PASS overshoot of at most 2 SD counts as right; long and dim gaps apart.
-Usage: rtube_cmp.py"""
-import os as _os, sys
+Usage: rtube_cmp.py [REF]   (REF: the run better/worse is counted against, default R10 L6)"""
+import os as _os
+import sys as _sys
 ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))) + '/'
 import pandas as pd
 from d0lib import grp, KEY, END_LIKE
@@ -16,9 +17,11 @@ ORDER = ['crossing xy 15-30', 'crossing xy 45-90', 'crossing z', 'crossing 1:2',
 RUNS = [('R10 L0', 'alone2_m1'), ('R10 L6', 'sepext6'), ('R7.5 L6', 'sepext6_r7.5'), ('R5 L6', 'sepext6_r5'),
         ('R7.5 L8', 'sepext8_r7.5'), ('R5 L8', 'sepext8_r5')]
 # the entry 2.5 SDs back when mu1 fired (-eback 2.5, FilamentResolver.ENTRY_BACK_SD), if run
-RUNS += [(w, f) for w, f in [('R10 L6 E2.5', 'eback_r10_l6'), ('R7.5 L8 E2.5', 'eback_r7.5_l8')]
+RUNS += [(w, f) for w, f in [('R10 L6 E2.5', 'eback_r10_l6'), ('R7.5 L8 E2.5', 'eback_r7.5_l8'),
+                             # only the heading from 2.5 SDs back (-ebackhead 2.5, FilamentResolver.ENTRY_BACK_HEADING)
+                             ('R7.5 L8 H2.5', 'ebackhead_r7.5_l8')]
          if _os.path.exists(ROOT + f'd0/{f}/decisions.csv')]
-REF = 'R10 L6'
+REF = _sys.argv[1] if len(_sys.argv) > 1 else 'R10 L6'   # the run better/worse is counted against
 pd.set_option('display.width', 250); pd.set_option('display.max_columns', 40)
 ok = lambda o, x: o == OKMAP[x] or (x == 'PASS' and o == 'overshoot')
 cat = lambda o, x: 'right' if ok(o, x) else 'wrong join' if o in ('turned', 'decoy') else 'stop' if o in ('stopped', 'early') else 'off'
