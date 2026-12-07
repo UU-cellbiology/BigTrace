@@ -93,6 +93,24 @@ public class FilamentResolver < T extends RealType< T > >
 	public double PAIRED_SD = 1.5;
 	public double PAIRED_DEG = 30;
 
+	/** the setting for users, the best on the synthetic set so far (D0, 2026-12-07; ResolverBench -rtube 7.5 -connect 0.2 -sato 0.5
+	 * -alone 2 -masksd 1 -sepext 8 -ebackhead 2.5): a 7.5 SD tube; Sato connectivity (alpha 0.5, above 0.2 of the reference), so no
+	 * bridge; the entry left alone keeps the stepper's way, or with connected arms paired among themselves the stepper runs again
+	 * with their paths masked (1 SD); after a stepper stop the stretch goes on to 8 SDs from the entry; when mu1 fired, the entry
+	 * heading is taken 2.5 SDs back. The other values are the defaults above. **/
+	public void setUserPreset()
+	{
+		R_TUBE = 7.5;
+		bConnect = true;
+		CONNECT_FRAC = 0.2;
+		CONNECT_SATO = 0.5;
+		ALONE = 2;
+		MASK_SD = 1.0;
+		SEP_EXT_SD = 8;
+		ENTRY_BACK_SD = 2.5;
+		ENTRY_BACK_HEADING = true;
+	}
+
 	final OneClickCore< T > core;
 	/** the image as the resolver sees it **/
 	final ResolverFields< T > fields;

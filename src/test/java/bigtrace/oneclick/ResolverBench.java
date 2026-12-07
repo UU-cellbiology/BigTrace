@@ -43,6 +43,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * there, the entry stays at the trigger point (FilamentResolver.ENTRY_BACK_HEADING)
  * -alone n, -masksd r: the entry left alone (FilamentResolver.ALONE, MASK_SD); with -connect the columns alone (A, B, C) and escaped
  * (MASKED: the stepper left the tube) of the first decision, and the MASKED decisions of the trace and how many escaped.
+ * -preset: the resolver set by FilamentResolver.setUserPreset (the setting of the plugin), after the options above (it overrides
+ * -rtube, -connect, -sato, -alone, -masksd, -sepext, -eback/-ebackhead; their columns are written as with those options given)
  * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] [-sato alpha] [-alone n] [-masksd r] **/
 public class ResolverBench
 {
@@ -74,6 +76,7 @@ public class ResolverBench
 				case "-sepext": dSepExt = Double.parseDouble(args[++i]); break;
 				case "-eback": dEBack = Double.parseDouble(args[++i]); break;
 				case "-ebackhead": dEBack = Double.parseDouble(args[++i]); bEBackHead = true; break;
+				case "-preset": bPreset = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -141,6 +144,8 @@ public class ResolverBench
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
 	static double dEBack = 0;
 	static boolean bEBackHead = false;
+	/** FilamentResolver.setUserPreset (-preset) **/
+	static boolean bPreset = false;
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -163,6 +168,8 @@ public class ResolverBench
 		core.resolver.SEP_EXT_SD = dSepExt;
 		core.resolver.ENTRY_BACK_SD = dEBack;
 		core.resolver.ENTRY_BACK_HEADING = bEBackHead;
+		if(bPreset)
+			core.resolver.setUserPreset();
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{

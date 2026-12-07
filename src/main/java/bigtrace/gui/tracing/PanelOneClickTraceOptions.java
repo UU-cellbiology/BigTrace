@@ -36,6 +36,8 @@ public class PanelOneClickTraceOptions extends JPanel
 	
 	final JCheckBox cbTraceMask = new JCheckBox("Avoid (mask) existing ROIs");
 	
+	final JCheckBox cbResolveJunctions = new JCheckBox("Resolve junctions (experimental)");
+	
 	boolean bShowMaskOption = true;
 	
 	public PanelOneClickTraceOptions(final BigTrace<?> bt_, boolean bShowMaskOption_)
@@ -59,6 +61,9 @@ public class PanelOneClickTraceOptions extends JPanel
 		nfIntensityThreshold.setTFEnabled( bt.btData.bOCIntensityStop);
 		
 		cbTraceMask.setSelected( bt.btData.bOneClickUseMask );
+		cbResolveJunctions.setSelected( bt.btData.bOCResolveJunctions );
+		cbResolveJunctions.setToolTipText( "<html>At crossings and contacts with other filaments, decide which way the own filament goes,<br>"
+				+ "or stop there if it cannot be decided (\"unresolved junction\")</html>" );
 		
 		
 		gbc.gridx = 0;		
@@ -99,6 +104,12 @@ public class PanelOneClickTraceOptions extends JPanel
 		this.add(nfIntensityThreshold,gbc);
 		gbc.gridwidth = 1;
 
+		
+		gbc.gridx = 0;
+		gbc.gridy++;
+		gbc.gridwidth = 3;
+		this.add(cbResolveJunctions,gbc);
+		gbc.gridwidth = 1;
 		
 		if(bShowMaskOption)
 		{
@@ -151,6 +162,9 @@ public class PanelOneClickTraceOptions extends JPanel
 			bt.btData.dOCIntensityThreshold = Math.max(0, Double.parseDouble(nfIntensityThreshold.getText()));
 			Prefs.set("BigTrace.dOCIntensityThreshold",bt.btData.dOCIntensityThreshold);		
 		}
+		
+		bt.btData.bOCResolveJunctions = cbResolveJunctions.isSelected();
+		Prefs.set("BigTrace.bOCResolveJunctions", bt.btData.bOCResolveJunctions);
 		
 		if(bShowMaskOption)
 		{

@@ -89,6 +89,9 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		core.dIntensityThreshold = bt.btData.bOCIntensityStop ? bt.btData.dOCIntensityThreshold : Double.NaN;
 		core.bDownsample = bt.btData.bTraceDownsample;
 		core.dDownsampleSigma = bt.btData.dDownsampleSigma;
+		core.bResolve = bt.btData.bOCResolveJunctions;
+		if(core.bResolve)
+			core.resolver.setUserPreset();
 		core.init();
 		nPointPerSegment = bt.btData.nVertexPlacementPointN;
 		if(bt.btData.bEstimateROIThicknessFromParams)
@@ -345,6 +348,7 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 			case SELF_INTERSECTION: return "self intersection";
 			case BORDER: return "image border";
 			case NO_LINE_POINT: return "end of the curve";
+			case JUNCTION: return "unresolved junction";
 			default: return "-";
 		}
 	}
