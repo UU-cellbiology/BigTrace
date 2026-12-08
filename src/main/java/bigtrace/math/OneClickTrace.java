@@ -120,6 +120,8 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		core.occupied = bUseMask ? (v -> traceMask.isOccupied(v)) : null;
 		bt.visualBoxes.bShowTraceBox = true;
 		core.clearTrace();
+		if(bLiveUpdate && bt.bOCVisDebugEnabled && bt.ocVisDebug != null)
+			bt.ocVisDebug.clearJunction();
 
 		final double [] start;
 		final double [] startDir = new double[3];
@@ -263,9 +265,11 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 			nCountPoints = nCountIn;
 		}
 
+		int nJShown = 0;
 		double [] next = core.step();
 		while (next != null)
 		{
+			nJShown = showJunctions(nJShown, bFirstTrace);
 			showBox();
 			if(points.size() == nPointPerSegment)
 			{
@@ -301,6 +305,7 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 			}
 			next = core.step();
 		}
+		showJunctions(nJShown, bFirstTrace);
 		//adding last part of the trace
 		if(bLiveUpdate)
 		{
@@ -314,6 +319,21 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		}
 		bt.repaintBVV();
 		return nCountPoints;
+	}
+
+	/** with the one-click debug view on (live tracing only), shows the resolver's decisions of this direction from nShown on
+	 * (OCVisDebug.showJunction); returns how many are shown **/
+	int showJunctions(final int nShown, final boolean bFirstTrace)
+	{
+		if(!bLiveUpdate || !bt.bOCVisDebugEnabled || bt.ocVisDebug == null)
+			return nShown;
+		final int n = core.decisions.size();
+		for(int i = nShown; i < n; i++)
+		{
+			bt.ocVisDebug.showJunction(core.decisions.get(i),
+					(bFirstTrace ? "direction 1" : bNewTrace ? "direction 2" : "continued") + ", junction " + (i + 1), core.voxelSize, core.sigma[0] * core.voxelSize[0]);
+		}
+		return n;
 	}
 
 	/** shows the box of the hessian if it moved **/

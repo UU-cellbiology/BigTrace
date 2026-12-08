@@ -51,6 +51,11 @@ import net.imglib2.type.numeric.integer.UnsignedByteType;
  * polylines from POLY_BRANCH_ALT_FIRST (N_BRANCH_ALT of them) the curves planned to the other candidates (not chosen, 
  * they turn more), points.get(POINTS_COAST_END) the end of the map coasting when it is refined. 
  * They stay while the passage is traced.
+ * Junction resolution (OneClickCore.bResolve, showJunction): at every decision of the resolver, the entry (white point) with its
+ * heading (white line), the stretch from the entry to the separation point (blue line, separation point a blue ring), the arms found
+ * on the tube (segments of +-1 SD along their direction: taken green, the stepper's yellow, others grey), the join to the arm taken
+ * (magenta) and the masked paths (MASKED, orange points); a message in BVV and a description in the console (printJunction), then
+ * a pause (nJunctionDelayMs). They stay until the next decision or the next trace (clearJunction).
  * Updates come from the tracing thread, drawing from the render thread: both are synchronized.
  * BVV sources are added/removed on the event dispatch thread. **/
 public class OCVisDebug
@@ -134,6 +139,38 @@ public class OCVisDebug
 	
 	/** visibility of point sets (same indices) **/
 	final boolean [] bPointsVisible = new boolean[N_POINTS];
+
+	//------------------ junction resolution (showJunction)
+
+	/** junction lines: heading, stretch, join, then the arms **/
+	final List<VisLineAndPoints> jLines = new ArrayList<>();
+	static final int JL_HEADING = 0, JL_STRETCH = 1, JL_JOIN = 2, JL_ARM_FIRST = 3;
+	/** maximum number of arms shown **/
+	public static final int N_JUNCTION_ARMS = 12;
+	final boolean [] bJLineVisible = new boolean[JL_ARM_FIRST + N_JUNCTION_ARMS];
+	/** junction points: entry, separation point, mask **/
+	final List<VisPointsScaled> jPoints = new ArrayList<>();
+	static final int JP_ENTRY = 0, JP_SEP = 1, JP_MASK = 2;
+	final boolean [] bJPointsVisible = new boolean[3];
+
+	/** colours of the junction display **/
+	public Color colorJHeading = Color.WHITE;
+	public Color colorJStretch = new Color(0x25, 0x7d, 0xe0);
+	public Color colorJArmTaken = Color.GREEN;
+	public Color colorJArmStepper = Color.YELLOW;
+	public Color colorJArmOther = Color.LIGHT_GRAY;
+	public Color colorJJoin = Color.MAGENTA;
+	public Color colorJMask = Color.ORANGE;
+	/** length of the heading line and half length of an arm segment, in SDs (tracing sigma, xy) **/
+	public double dJHeadingSD = 3.0, dJArmSD = 1.0;
+	/** size of the entry, separation and mask points (in smallest voxel sizes) **/
+	public float fJPointSize = 5.0f;
+	/** pause when a junction decision is shown (ms); 0 = no pause **/
+	public int nJunctionDelayMs = 1500;
+	/** zoom in on the junction (stretch and arms) when a decision is shown **/
+	public boolean bJunctionZoom = false;
+	/** print every decision to the console **/
+	public boolean bJunctionConsole = true;
 
 	int nConeSurfaceRender = BigTraceData.SURFACE_SILHOUETTE;
 
@@ -288,6 +325,25 @@ public class OCVisDebug
 		points.get(POINTS_COAST_END).setRenderType(Roi3D.SURFACE);
 		
 		
+		for(int i = 0; i < bJLineVisible.length; i++)
+		{
+			final VisLineAndPoints line = new VisLineAndPoints();
+			line.setThickness(fLineThickness);
+			jLines.add(line);
+		}
+		for(int i = 0; i < bJPointsVisible.length; i++)
+		{
+			final VisPointsScaled pts = new VisPointsScaled();
+			pts.bLastSquared = false;
+			pts.setSize(fJPointSize);
+			pts.setRenderType(Roi3D.SURFACE);
+			jPoints.add(pts);
+		}
+		jPoints.get(JP_ENTRY).setColor(colorJHeading);
+		jPoints.get(JP_SEP).setColor(colorJStretch);
+		jPoints.get(JP_SEP).setRenderType(Roi3D.WIRE);
+		jPoints.get(JP_MASK).setColor(colorJMask);
+		jPoints.get(JP_MASK).setSize(0.5f * fJPointSize);
 		bt.bvvViewer.addOverlayAnimator(msgAnim);
 		initialized = true;
 	}
@@ -309,6 +365,224 @@ public class OCVisDebug
 			bPointsVisible[i] = false;
 		}
 		bBridgeJustShown = false;
+		hideJunction();
+	}
+	
+	/** hides the junction display **/
+	synchronized void hideJunction()
+	{
+		for(int i = 0; i < bJLineVisible.length; i++)
+			bJLineVisible[i] = false;
+		for(int i = 0; i < bJPointsVisible.length; i++)
+			bJPointsVisible[i] = false;
+	}
+
+	/** hides the junction display (start of a new trace) **/
+	public void clearJunction()
+	{
+		hideJunction();
+		bt.repaintBVV();
+	}
+
+	/**
+	 * One decision of the junction resolver: shown in BVV (see the class description), a message in BVV, a description in the console
+	 * (bJunctionConsole), then a pause (nJunctionDelayMs).
+	 * @param dc the decision (positions physical)
+	 * @param sLabel which junction, e.g. "direction 1, junction 2"
+	 * @param voxelSize voxel size the physical positions are divided by
+	 * @param sdPhys the tracing SD (xy), physical
+	 */
+	public void showJunction(final JunctionDecision dc, final String sLabel, final double [] voxelSize, final double sdPhys)
+	{
+		final double [] lo = new double[3], hi = new double[3];
+		synchronized(this)
+		{
+			if(!initialized)
+			{
+				init();
+			}
+			hideJunction();
+			//entry and heading
+			final double [] head = new double[3];
+			for(int d = 0; d < 3; d++)
+				head[d] = dc.p0[d] + dJHeadingSD * sdPhys * dc.t0[d];
+			setJLine(JL_HEADING, colorJHeading, toVoxel(dc.p0, voxelSize), toVoxel(head, voxelSize));
+			setJPoints(JP_ENTRY, single(toVoxel(dc.p0, voxelSize)));
+			//stretch and separation point
+			final ArrayList<double[]> st = new ArrayList<>();
+			for(final double [] q : dc.stretch)
+				st.add(toVoxel(q, voxelSize));
+			if(st.size() < 2 && dc.pS != null)
+				st.add(toVoxel(dc.pS, voxelSize));
+			setJLine(JL_STRETCH, colorJStretch, st);
+			if(dc.pS != null)
+				setJPoints(JP_SEP, single(toVoxel(dc.pS, voxelSize)));
+			//bounding box of the junction (zoom)
+			for(int d = 0; d < 3; d++)
+			{
+				lo[d] = Double.POSITIVE_INFINITY;
+				hi[d] = Double.NEGATIVE_INFINITY;
+			}
+			for(final double [] q : st)
+				grow(lo, hi, q);
+			//arms
+			for(int k = 0; k < dc.arms.size() && k < N_JUNCTION_ARMS; k++)
+			{
+				final double [] a = dc.arms.get(k);
+				final double [] a1 = new double[3], a2 = new double[3];
+				for(int d = 0; d < 3; d++)
+				{
+					a1[d] = a[d] - dJArmSD * sdPhys * a[3 + d];
+					a2[d] = a[d] + dJArmSD * sdPhys * a[3 + d];
+				}
+				final Color c = k == dc.arm ? colorJArmTaken : k == dc.stepperArm ? colorJArmStepper : colorJArmOther;
+				setJLine(JL_ARM_FIRST + k, c, toVoxel(a1, voxelSize), toVoxel(a2, voxelSize));
+				grow(lo, hi, toVoxel(a, voxelSize));
+			}
+			//the join
+			if(dc.kind == JunctionDecision.Kind.ARM || dc.kind == JunctionDecision.Kind.BRIDGE)
+			{
+				final ArrayList<double[]> jn = new ArrayList<>();
+				jn.add(toVoxel(dc.p0, voxelSize));
+				if(dc.path != null)
+					for(final double [] q : dc.path)
+						jn.add(toVoxel(q, voxelSize));
+				else if(dc.target != null)
+					jn.add(toVoxel(dc.target, voxelSize));
+				setJLine(JL_JOIN, colorJJoin, jn);
+			}
+			//masked paths
+			if(dc.mask != null && !dc.mask.isEmpty())
+			{
+				final ArrayList<double[]> mk = new ArrayList<>();
+				for(final double [] q : dc.mask)
+					mk.add(toVoxel(q, voxelSize));
+				setJPoints(JP_MASK, mk);
+			}
+		}
+		if(bJunctionConsole)
+			System.out.println(describeJunction(dc, sLabel, voxelSize, sdPhys));
+		showMessage(sLabel + ": " + summary(dc));
+		bt.repaintBVV();
+		if(bJunctionZoom && bt.bvvViewer != null && lo[0] <= hi[0])
+		{
+			final long [] min = new long[3], max = new long[3];
+			for(int d = 0; d < 3; d++)
+			{
+				final double pad = 2.0 * sdPhys / voxelSize[d];
+				min[d] = (long) Math.floor(lo[d] - pad);
+				max[d] = (long) Math.ceil(hi[d] + pad);
+			}
+			bt.bvvViewer.setTransformAnimator(bt.getCenteredViewAnim(new net.imglib2.FinalInterval(min, max), bt.btData.dZoomBoxScreenFraction));
+		}
+		sleep(nJunctionDelayMs);
+	}
+
+	/** the decision in one line, for the BVV message **/
+	static String summary(final JunctionDecision dc)
+	{
+		final StringBuilder sb = new StringBuilder();
+		sb.append(dc.kind == JunctionDecision.Kind.STOP ? "STOP (unresolved)" : dc.kind.toString());
+		sb.append(", ").append(dc.why);
+		if(!Double.isInfinite(dc.margin))
+			sb.append(String.format(java.util.Locale.US, ", margin %.1f\u00B0", dc.margin));
+		if(dc.trusted)
+			sb.append(" (stepper kept)");
+		sb.append(", ").append(dc.arms.size()).append(dc.arms.size() == 1 ? " arm" : " arms");
+		if(!dc.alone.isEmpty())
+			sb.append(", alone ").append(dc.alone);
+		return sb.toString();
+	}
+
+	/** the decision in full, for the console: positions in voxels, distances in SDs (tracing sigma, xy) **/
+	public static String describeJunction(final JunctionDecision dc, final String sLabel, final double [] voxelSize, final double sdPhys)
+	{
+		final java.util.Locale L = java.util.Locale.US;
+		final StringBuilder sb = new StringBuilder();
+		sb.append("One-click junction, ").append(sLabel).append(": ").append(summary(dc)).append('\n');
+		sb.append(String.format(L, "  trigger %s at %.1f SDs of trace; entry %s, heading %s%s%n", dc.why, dc.arcTrig / sdPhys,
+				fmt(toVoxel(dc.p0, voxelSize)), fmt(dc.t0), dc.iH != dc.iT ? " (taken " + (dc.iT - dc.iH) + " points back)" : ""));
+		sb.append(String.format(L, "  separation point %s, stretch %.1f SDs%s%n", dc.pS == null ? "-" : fmt(toVoxel(dc.pS, voxelSize)),
+				dc.arcFollow / sdPhys, dc.sepExtSD > 0 ? String.format(L, " (extended by %.1f SDs after a stepper stop)", dc.sepExtSD) : ""));
+		for(int k = 0; k < dc.arms.size(); k++)
+		{
+			final double [] a = dc.arms.get(k);
+			final StringBuilder tags = new StringBuilder();
+			if(k == dc.arm)
+				tags.append(" taken");
+			if(k == dc.choice)
+				tags.append(" paired with the entry");
+			if(k == dc.stepperArm)
+				tags.append(" stepper");
+			if(dc.comp != null && k + 1 < dc.comp.length)
+				tags.append(dc.comp[k + 1] >= 0 && dc.comp[k + 1] == dc.comp[0] ? " connected" : " not connected");
+			sb.append(String.format(L, "  arm %d at %s, direction %s, saliency %.2f%s%n", k, fmt(toVoxel(a, voxelSize)),
+					fmt(new double [] {a[3], a[4], a[5]}), a.length > 7 ? a[7] / Math.max(1e-12, dc.salRef) : Double.NaN, tags));
+		}
+		if(dc.arms.isEmpty())
+			sb.append("  no arms\n");
+		sb.append(String.format(L, "  entry paired with %s; margin %s%s%s%n", dc.choice >= 0 ? "arm " + dc.choice : "none (alone)",
+				Double.isInfinite(dc.margin) ? "-" : String.format(L, "%.1f\u00B0", dc.margin), dc.ambiguous ? " (ambiguous)" : "",
+				dc.trusted ? ", stepper's arm kept (near-tie)" : ""));
+		if(dc.kind == JunctionDecision.Kind.MASKED)
+			sb.append(String.format(L, "  masked paths: %d points; the stepper %s%n", dc.mask == null ? 0 : dc.mask.size(),
+					dc.escaped ? "left the tube" : "stopped inside the tube"));
+		if(dc.target != null)
+			sb.append(String.format(L, "  continues at %s%s%n", fmt(toVoxel(dc.target, voxelSize)),
+					dc.path != null ? ", along a path of " + dc.path.size() + " points" : ""));
+		sb.append(String.format(L, "  %.0f ms", dc.ms));
+		return sb.toString();
+	}
+
+	static double [] toVoxel(final double [] phys, final double [] voxelSize)
+	{
+		return new double [] {phys[0] / voxelSize[0], phys[1] / voxelSize[1], phys[2] / voxelSize[2]};
+	}
+
+	static String fmt(final double [] v)
+	{
+		return String.format(java.util.Locale.US, "(%.1f, %.1f, %.1f)", v[0], v[1], v[2]);
+	}
+
+	static ArrayList<double[]> single(final double [] p)
+	{
+		final ArrayList<double[]> out = new ArrayList<>();
+		out.add(p);
+		return out;
+	}
+
+	static void grow(final double [] lo, final double [] hi, final double [] p)
+	{
+		for(int d = 0; d < 3; d++)
+		{
+			lo[d] = Math.min(lo[d], p[d]);
+			hi[d] = Math.max(hi[d], p[d]);
+		}
+	}
+
+	void setJLine(final int nIndex, final Color c, final double [] p1, final double [] p2)
+	{
+		final ArrayList<double[]> pts = new ArrayList<>();
+		pts.add(p1);
+		pts.add(p2);
+		setJLine(nIndex, c, pts);
+	}
+
+	void setJLine(final int nIndex, final Color c, final ArrayList<double[]> pts)
+	{
+		if(pts.size() < 2)
+			return;
+		final VisLineAndPoints line = jLines.get(nIndex);
+		line.setLineColor(c);
+		line.setPointColor(c);
+		line.setVertices(toRealPoints(pts));
+		bJLineVisible[nIndex] = true;
+	}
+
+	void setJPoints(final int nIndex, final ArrayList<double[]> pts)
+	{
+		jPoints.get(nIndex).setVertices(toRealPoints(pts));
+		bJPointsVisible[nIndex] = true;
 	}
 	
 	/** hides all polylines **/
@@ -753,6 +1027,20 @@ public class OCVisDebug
 				if(i >= bPolylineVisible.length || bPolylineVisible[i])
 				{
 					polylines.get(i).draw( gl, pvm, screen_size, bt.btData, bWeightedOIT );
+				}
+			}
+			for(int i = 0; i < jPoints.size(); i++)
+			{
+				if(bJPointsVisible[i])
+				{
+					jPoints.get(i).draw( gl, pvm, screen_size, bt.btData, bWeightedOIT );
+				}
+			}
+			for(int i = 0; i < jLines.size(); i++)
+			{
+				if(bJLineVisible[i])
+				{
+					jLines.get(i).draw( gl, pvm, screen_size, bt.btData, bWeightedOIT );
 				}
 			}
 		}

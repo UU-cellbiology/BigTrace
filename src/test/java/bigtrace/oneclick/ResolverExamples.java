@@ -58,6 +58,16 @@ public class ResolverExamples
 				dEBack = Double.parseDouble(args[++i]);
 				continue;
 			}
+			if(args[i].equals("-print"))
+			{
+				bPrint = true;
+				continue;
+			}
+			if(args[i].equals("-preset"))
+			{
+				bPreset = true;
+				continue;
+			}
 			if(args[i].equals("-sepext"))
 			{
 				dSepExt = Double.parseDouble(args[++i]);
@@ -124,6 +134,9 @@ public class ResolverExamples
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
 	static double dEBack = 0;
 	static boolean bEBackHead = false;
+	/** -print: every decision of the resolved trace to the console, as the one-click debug view prints it (OCVisDebug.describeJunction);
+	 * -preset: the resolver set by FilamentResolver.setUserPreset (the plugin's setting), after the other options **/
+	static boolean bPrint = false, bPreset = false;
 
 	/** -eig: the tube saliency and hessian eigenvalues of the first 3 decisions (tubeSaliency) **/
 	static boolean bEig = false;
@@ -195,6 +208,8 @@ public class ResolverExamples
 			core.resolver.SEP_EXT_SD = dSepExt;
 			core.resolver.ENTRY_BACK_SD = dEBack;
 			core.resolver.ENTRY_BACK_HEADING = bEBackHead;
+			if(bPreset)
+				core.resolver.setUserPreset();
 			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))
 			{
@@ -221,6 +236,10 @@ public class ResolverExamples
 			final List<double[]> tr = MultiFilamentBench.trace(core, c, p, r);
 			MultiFilamentBench.score(c, p, tr, r);
 			sb.append(String.format(Locale.US, "\"%s\":{\"outcome\":\"%s\",\"stop\":\"%s\",\"p\":%s", mode == 0 ? "base" : "res", r.outcome, r.stop, pts(tr, 1)));
+			if(mode == 1 && bPrint)
+				for (int j = 0; j < core.decisions.size(); j++)
+					System.out.println(bigtrace.math.OCVisDebug.describeJunction(core.decisions.get(j), "junction " + (j + 1), core.voxelSize,
+							core.sigma[0] * core.voxelSize[0]));
 			if(mode == 1)
 			{
 				sb.append(",\"dec\":[");
