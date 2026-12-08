@@ -147,6 +147,10 @@ public class SteerableLineFilter
 	public static final double TUBENESS_ALPHA = 0.5;
 
 	/** the line measure of Sato et al. 1998 (see sato) from the three eigenvalues w of the hessian, in any order (w is not changed) **/
+	/** experimental (bench only, default false): tubeness without the suppression for l1 <= 0 (the weight is 1 there, so a 90 deg
+	 * crossing has no hole); the alpha part for l1 > 0 unchanged **/
+	public static boolean bTubenessOneSided = false;
+
 	public static double satoEigen(final double [] w, final double alpha, final double g12, final double g23)
 	{
 		final double [] s = w.clone();
@@ -155,7 +159,7 @@ public class SteerableLineFilter
 		if(!(l2 < 0) || !(l3 < l2 || l3 == l2))
 			return 0.0;
 		final double a2 = -l2;
-		final double wt = l1 <= 0 ? 1 + l1 / a2 : 1 - alpha * l1 / a2;
+		final double wt = l1 <= 0 ? (bTubenessOneSided ? 1.0 : 1 + l1 / a2) : 1 - alpha * l1 / a2;
 		if(!(wt > 0))
 			return 0.0;
 		return -l3 * Math.pow(l2 / l3, g23) * Math.pow(wt, g12);

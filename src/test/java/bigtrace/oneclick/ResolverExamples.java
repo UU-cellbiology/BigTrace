@@ -65,6 +65,12 @@ public class ResolverExamples
 				bPrint = true;
 				continue;
 			}
+			if(args[i].equals("-onesided"))
+			{
+				MultiFilamentBench.dTubeness = SteerableLineFilter.TUBENESS_ALPHA;
+				SteerableLineFilter.bTubenessOneSided = true;
+				continue;
+			}
 			if(args[i].equals("-tubeness"))
 			{
 				MultiFilamentBench.dTubeness = SteerableLineFilter.TUBENESS_ALPHA;

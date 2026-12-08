@@ -78,6 +78,7 @@ public class ResolverBench
 				case "-ebackhead": dEBack = Double.parseDouble(args[++i]); bEBackHead = true; break;
 				case "-preset": bPreset = true; break;
 				case "-tubeness": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
+				case "-onesided": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}

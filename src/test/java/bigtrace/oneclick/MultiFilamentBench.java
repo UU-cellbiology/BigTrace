@@ -111,6 +111,7 @@ public class MultiFilamentBench
 				case "-perclick": bPerClick = true; break;
 				case "-trigger": bTrig = true; break;
 				case "-tubeness": dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
+				case "-onesided": dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
 				case "-quick": datas = Arrays.asList("A"); snrs = new double [] {0}; break;
 				case "-out": sOut = args[++i]; break;
 				default: System.out.println("unknown option " + args[i]); return;

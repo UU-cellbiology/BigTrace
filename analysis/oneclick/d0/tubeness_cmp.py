@@ -3,6 +3,8 @@ everywhere (field, line point test, the resolver's fields; connectivity then rea
 Runs (per click, SNR 0, 3, 6):
   d0/tub/off_ref, d0/tub/off_tub: MultiFilamentBench -perclick -snr 0,3,6 [-tubeness]          (the tracer alone)
   d0/tub/res_ref, d0/tub/res_tub: ResolverBench -arms -joins -snr 0,3,6 -perclick -preset [-tubeness]   (the plugin's resolver)
+  d0/tub/off_os, d0/tub/res_os (if there): the same with -onesided (tubeness without the suppression for l1 <= 0,
+  SteerableLineFilter.bTubenessOneSided: no hole at a 90 deg crossing)
 The *_ref runs must equal r1/perclick and d0/ebackhead_r7.5_l8 (checked first). PASS overshoot of at most 2 SD counts as right
 (as rtube_cmp.py); long and dim gaps apart."""
 import os
@@ -46,6 +48,8 @@ a = a[(a.spacing == 0) & (a.role != 'PARALLEL')]
 m = a[KEY + ['fil', 'role', 'outcome']].rename(columns={'outcome': 'o_off'})
 RUNS = [('off', None), ('off tub', 'd0/tub/off_tub/traces.csv'), ('res', 'd0/tub/res_ref/decisions.csv'),
         ('res tub', 'd0/tub/res_tub/decisions.csv')]
+if os.path.exists(ROOT + 'd0/tub/res_os/decisions.csv'):
+    RUNS = RUNS[:2] + [('off os', 'd0/tub/off_os/traces.csv')] + RUNS[2:] + [('res os', 'd0/tub/res_os/decisions.csv')]
 for w, f in RUNS[1:]:
     t = rd(f)
     cols = {'outcome': 'o_' + w}
@@ -67,7 +71,7 @@ for lab, s in [('multi', mu), ('clear', cl), ('single', m[single]), ('long and d
     for w in W:
         rows.append(dict(set=lab, run=w, **{f'SNR {k:g}': 100 * v for k, v in s.groupby('snr')['ok_' + w].mean().items()},
                          all=100 * s['ok_' + w].mean()))
-print('\n% right (off: the tracer alone, res: with the resolver preset; tub: tubeness):')
+print('\n% right (off: the tracer alone, res: with the resolver preset; tub: tubeness; os: one-sided tubeness):')
 print(pd.DataFrame(rows).set_index(['set', 'run']).round(1).to_string())
 
 print('\nmulti, % by outcome, all SNRs:')
@@ -79,17 +83,25 @@ tb.columns = [c[3:] for c in tb.columns]
 print('\nby situation, % right, all SNRs:')
 print(tb[W].reindex([x for x in ORDER if x in tb.index]).to_string())
 
-for w, r in [('off tub', 'off'), ('res tub', 'res')]:
+PAIRS = [('off tub', 'off'), ('res tub', 'res')]
+if 'res os' in W:
+    PAIRS += [('off os', 'off'), ('res os', 'res'), ('off os', 'off tub'), ('res os', 'res tub')]
+for w, r in PAIRS:
     ch = m['ok_' + w] != m['ok_' + r]
     g = m[ch].assign(better=lambda d: d['ok_' + w], worse=lambda d: ~d['ok_' + w])
     t = g.groupby('grp')[['better', 'worse']].sum()
     print(f'\n{w} against {r}: better {int(t.better.sum())}, worse {int(t.worse.sum())}; by SNR (better/worse):',
           {k: (int(v.better.sum()), int(v.worse.sum())) for k, v in g.groupby('snr')})
     print(t[(t.better > 0) | (t.worse > 0)].reindex([x for x in ORDER if x in t.index]).dropna().astype(int).T.to_string())
-    g[KEY + ['role', 'grp', 'o_' + r, 'o_' + w]].to_csv(ROOT + f'd0/tub/changed_{w.replace(" ", "_")}.csv', index=False)
+    g[KEY + ['role', 'grp', 'o_' + r, 'o_' + w]].to_csv(ROOT + f'd0/tub/changed_{r.replace(" ", "_")}_{w.replace(" ", "_")}.csv', index=False)
 
 print('\nfirst decision kind, all probes:')
-print(pd.DataFrame({w: m['k_' + w].value_counts() for w in ['res', 'res tub']}).fillna(0).astype(int).to_string())
+print(pd.DataFrame({w: m['k_' + w].value_counts() for w in W if w.startswith('res')}).fillna(0).astype(int).to_string())
 print('\ndecision time per trace (ms), median / 90 %:')
-for w in ['res', 'res tub']:
+for w in [w for w in W if w.startswith('res')]:
     print(f'  {w}: {m["t_" + w].median():.0f} / {m["t_" + w].quantile(.9):.0f}')
+
+print('\nfirst trigger includes mu1 (% of first decisions):')
+TR = {w: rd(f) for w, f in RUNS if f and 'decisions' in f}
+print(pd.DataFrame({w: t.groupby('family').trig_why.apply(lambda x: 100 * x.astype(str).str.contains('mu1').mean()) for w, t in TR.items()})
+      .round(0).to_string())
