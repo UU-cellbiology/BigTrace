@@ -77,6 +77,7 @@ public class ResolverBench
 				case "-eback": dEBack = Double.parseDouble(args[++i]); break;
 				case "-ebackhead": dEBack = Double.parseDouble(args[++i]); bEBackHead = true; break;
 				case "-preset": bPreset = true; break;
+				case "-tubeness": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -158,6 +159,7 @@ public class ResolverBench
 			core.voxelSize[d] = vox[d];
 		}
 		core.bResolve = true;
+		core.dTubenessAlpha = MultiFilamentBench.dTubeness;
 		core.resolver.R_TUBE = dRTube;
 		core.resolver.bConnect = !Double.isNaN(dConnect);
 		if(core.resolver.bConnect)

@@ -100,6 +100,9 @@ public class OneClickCore < T extends RealType< T > >
 
 	/** trace on a block-averaged (downsampled) grid when sigma is large (see the class description) **/
 	public boolean bDownsample = false;
+	/** the line measure everywhere (the field, the line point test, the resolver's fields): NaN the saliency, otherwise tubeness (Sato
+	 * et al. 1998) with this alpha (SteerableLineFilter.TUBENESS_ALPHA); set before init **/
+	public double dTubenessAlpha = Double.NaN;
 
 	/** target kernel size (grid voxels) of the downsampling **/
 	public double dDownsampleSigma = 3.0;
@@ -184,6 +187,7 @@ public class OneClickCore < T extends RealType< T > >
 	{
 		release();
 		boxField = new MovingBoxLineField<>(sigma, bDownsample, dDownsampleSigma, oob, nThreads);
+		boxField.setTubeness(dTubenessAlpha);
 		if(bTrigger || bResolve)
 			boxField.enableSmoothed();
 		useField(boxField);
@@ -598,7 +602,7 @@ public class OneClickCore < T extends RealType< T > >
 		if(!field.hessianAtVoxel(n, h) || !field.gradientAtVoxel(n, g))
 			return false;
 		final double [] tn = new double[3];
-		lp.dSal = SteerableLineFilter.saliency(h, tn);
+		lp.dSal = SteerableLineFilter.lineMeasure(h, dTubenessAlpha, tn);
 		for (int d = 0; d < 3; d++)
 		{
 			lp.x[d] = Double.NaN;

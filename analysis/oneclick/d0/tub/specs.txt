@@ -1,0 +1,1 @@
+a:A:kiss:kiss:2:0::0:1:0 b:A:kiss:kiss:2:0::3:2:0 c:D2:kiss:kiss:2:0::0:1:0 d:D2:kiss:kiss:2:0::6:2:0 e:A:crossing:cross_xy:90:0::0:1:0 f:A:crossing:cross_xz:90:0::0:1:0 g:D2:contact:contact_xz:30:0::3:1:0 h:D2:crossing:cross_xz:30:0::6:1:1

@@ -97,6 +97,20 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 		conv = MathBox.derivativeConvolutions(sigK, sigW, es);
 	}
 
+	/** the line measure of the field: NaN (default) the saliency, otherwise tubeness with this alpha (MathBox.dTubenessAlpha); set before
+	 * the first box **/
+	public void setTubeness(final double alpha)
+	{
+		box.dTubenessAlpha = alpha;
+		bBoxValid = false;
+	}
+
+	/** NaN: the field's line measure is the saliency, otherwise tubeness with this alpha **/
+	public double tubenessAlpha()
+	{
+		return box.dTubenessAlpha;
+	}
+
 	/** also the input smoothed with the tracing sigma (smoothedAt), one more convolution per box **/
 	public void enableSmoothed()
 	{
@@ -154,6 +168,14 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 			final MathBox.OutOfBounds oob, final int nThreads, final RandomAccessibleInterval< T > input, final long [] gMin, final long [] gMax,
 			final double dBackground)
 	{
+		return fixed(sigma, bDownsample, dTargetSigma, oob, nThreads, input, gMin, gMax, dBackground, Double.NaN);
+	}
+
+	/** as fixed above, with the line measure: NaN the saliency, otherwise tubeness with this alpha (setTubeness) **/
+	public static < T extends RealType< T > > MovingBoxLineField< T > fixed(final double [] sigma, final boolean bDownsample, final double dTargetSigma,
+			final MathBox.OutOfBounds oob, final int nThreads, final RandomAccessibleInterval< T > input, final long [] gMin, final long [] gMax,
+			final double dBackground, final double dTubenessAlpha)
+	{
 		final long [] ds = new long[3];
 		final double [] sk = new double[3];
 		DownsampleGrid.computeFactors(sigma, bDownsample, dTargetSigma, ds, sk);
@@ -169,6 +191,7 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 		}
 		final MovingBoxLineField< T > f = new MovingBoxLineField<>(sigma, bDownsample, dTargetSigma, oob, nThreads, dims);
 		f.setInput(input);
+		f.box.dTubenessAlpha = dTubenessAlpha;
 		f.dBackground = dBackground;
 		f.inputExtended = MathBox.extend(input, oob, dBackground);
 		f.box.setMin(min);

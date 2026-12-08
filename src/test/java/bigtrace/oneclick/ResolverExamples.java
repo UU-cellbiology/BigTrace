@@ -1,5 +1,7 @@
 package bigtrace.oneclick;
 
+import bigtrace.linefield.SteerableLineFilter;
+
 import java.io.File;
 import java.io.PrintWriter;
 import java.util.Arrays;
@@ -61,6 +63,11 @@ public class ResolverExamples
 			if(args[i].equals("-print"))
 			{
 				bPrint = true;
+				continue;
+			}
+			if(args[i].equals("-tubeness"))
+			{
+				MultiFilamentBench.dTubeness = SteerableLineFilter.TUBENESS_ALPHA;
 				continue;
 			}
 			if(args[i].equals("-preset"))
@@ -198,6 +205,7 @@ public class ResolverExamples
 				core.voxelSize[d] = vox[d];
 			}
 			core.bResolve = mode == 1;
+			core.dTubenessAlpha = MultiFilamentBench.dTubeness;
 			core.resolver.R_TUBE = dRTube;
 			core.resolver.bConnect = mode == 1 && !Double.isNaN(dConnect);
 			if(core.resolver.bConnect)

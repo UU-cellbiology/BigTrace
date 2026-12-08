@@ -575,7 +575,7 @@ public class MathBox
 		if(!hessianAt(x, h))
 			return Double.NaN;
 		final double [] t = new double[3];
-		final double dSal = SteerableLineFilter.saliency(h, t);
+		final double dSal = SteerableLineFilter.lineMeasure(h, dTubenessAlpha, t);
 		normToGridDir(t, vecOut);
 		return dSal;
 	}

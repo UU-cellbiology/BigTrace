@@ -55,7 +55,7 @@ class ResolverFields < T extends RealType< T > >
 			gMax[d] = (long) Math.ceil(gb[d]);
 		}
 		final MovingBoxLineField< T > f = MovingBoxLineField.fixed(core.sigma, core.bDownsample, core.dDownsampleSigma, core.oob, core.nThreads,
-				core.input, gMin, gMax, core.field.background());
+				core.input, gMin, gMax, core.field.background(), core.dTubenessAlpha);
 		if(f != null)
 		{
 			if(walker == null)
@@ -66,6 +66,7 @@ class ResolverFields < T extends RealType< T > >
 				walker.voxelSize[d] = core.voxelSize[d];
 			}
 			walker.dDirectionality = core.dDirectionality;
+			walker.dTubenessAlpha = core.dTubenessAlpha;
 			walker.attach(f, core.input);
 		}
 		return f;

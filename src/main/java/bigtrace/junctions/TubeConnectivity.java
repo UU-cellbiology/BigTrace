@@ -117,7 +117,8 @@ class TubeConnectivity < T extends RealType< T > >
 	/** the line measure at the voxel v **/
 	double measure(final long [] v)
 	{
-		if(Double.isNaN(satoAlpha))
+		//the field's own measure if it is the one asked for (saliency, or tubeness with the same alpha): stored, not computed again
+		if(Double.isNaN(satoAlpha) ? Double.isNaN(f.tubenessAlpha()) : satoAlpha == f.tubenessAlpha())
 			return f.saliencyAtVoxel(v);
 		if(!f.hessianAtVoxel(v, h))
 			return 0.0;

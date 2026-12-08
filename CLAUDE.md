@@ -82,6 +82,12 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   (`TraceBoxMath` sets `MathBox.dTubenessAlpha`, computed in `EigenValVecSymmDecomposition` from the same eigenvalues;
   directions and corners unchanged). One-click tracing (stepper, start, trigger, arms) still uses the saliency; only the
   resolver's connectivity uses tubeness. Moving one-click to tubeness is a later, separately measured step (Eugene).
+  Switch (2026-12-08, off by default): `OneClickCore.dTubenessAlpha` (NaN = saliency) makes tubeness the line measure of the whole
+  one-click tracer (box field, line points, trigger mu1 weights, arms, resolver field); benches `-tubeness` (MultiFilamentBench,
+  ResolverBench, ResolverExamples); `analysis/oneclick/d0/tubeness_cmp.py`, figure `d0/tub_fig.py`. Measured (per click, SNR 0/3/6):
+  tracer alone 0 better / 9 worse (tubeness is 0 at the centre of a 90 deg crossing: the tracer stops), resolver 32 / 34
+  (kissing pairs: mu1 fires less, B fires instead without the 2.5 SD heading step-back, the heading follows the drift: 11 turned).
+  Thresholds (mu1 0.94 etc.) were tuned on the saliency.
 - `bigtrace.measure.CurveSDEstimate` (2026-12-08): the curve SD per axis from a traced curve. At points along it (not near the
   ends, not where it bends tighter than 3 SDs) the voxels of a thin slab perpendicular to the curve are fitted with background +
   2D Gaussian (LM); the plane covariances are B^T diag(s^2) B, so (sx^2, sy^2, sz^2) by linear least squares ("free", flagged

@@ -167,6 +167,13 @@ public class SteerableLineFilter
 	 * saliency = minus the sum of the two other eigenvalues if both are not positive, otherwise 0 **/
 	public static double saliency(final double [] h, final double [] vecOut)
 	{
+		return lineMeasure(h, Double.NaN, vecOut);
+	}
+
+	/** the line measure from the hessian h (xx,xy,xz,yy,yz,zz): alpha NaN the saliency (see saliency), otherwise tubeness (satoEigen
+	 * with this alpha, gammas 1); the direction (eigenvector of the smallest |eigenvalue|) to vecOut (unit, may be null) either way **/
+	public static double lineMeasure(final double [] h, final double alpha, final double [] vecOut)
+	{
 		final double [] w = new double[3];
 		final double [][] V = new double[3][3];
 		eigenSym3(h, w, V);
@@ -184,6 +191,8 @@ public class SteerableLineFilter
 			}
 			LinAlgHelpers.normalize(vecOut);
 		}
+		if(!Double.isNaN(alpha))
+			return satoEigen(w, alpha, 1, 1);
 		double dWeight = 0.0;
 		for (int i = 0; i < 3; i++)
 		{
