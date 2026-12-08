@@ -74,7 +74,7 @@ public class OCVisDebug
 	/** pause when a junction decision is shown (ms); 0 = no pause **/
 	public int nJunctionDelayMs = 1500;
 	/** zoom in on the junction (stretch and arms) when a decision is shown **/
-	public boolean bJunctionZoom = false;
+	public boolean bJunctionZoom = true;
 	/** print every decision to the console **/
 	public boolean bJunctionConsole = true;
 
@@ -435,8 +435,9 @@ public class OCVisDebug
 				bcField.setBC(src);
 			else
 			{
-				src.setDisplayRange(0.0, 255.0);
+				src.setDisplayRange(0.0, 150.0);
 				src.setAlphaRange(0.0, 255.0);
+				src.setLUT( "Fire" );
 			}
 			bvvField = src;
 		});
