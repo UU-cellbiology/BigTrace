@@ -25,6 +25,7 @@ import net.imglib2.view.IntervalView;
 import net.imglib2.view.Views;
 import bigtrace.linefield.DownsampleGrid;
 import bigtrace.linefield.MathBox;
+import bigtrace.linefield.SteerableLineFilter;
 
 public class TraceBoxMath < T extends RealType< T > & NativeType< T > > extends BigTraceBGTask
 {
@@ -146,7 +147,7 @@ public class TraceBoxMath < T extends RealType< T > & NativeType< T > > extends 
 	}
 	
 	/** scale-normalised hessian (second derivative convolutions of source with sigma, normalised by scale, MathBox) in the box (minV, dim),
-	 * its eigen decomposition, returns {direction vectors (dim x 3), saliency weights, line corners}
+	 * its eigen decomposition, returns {direction vectors (dim x 3), weights (tubeness, Sato alpha 0.5), line corners}
 	 * as ArrayImgs starting at zero (box coordinates).
 	 * The direction vectors are unit directions in full resolution voxel units (as the steps of DijkstraFHRestrictVector).
 	 * ds: if not null, source is a downsampled grid (sigma in grid voxels) **/
@@ -160,6 +161,8 @@ public class TraceBoxMath < T extends RealType< T > & NativeType< T > > extends 
 		box.setMin(minV);
 		box.setScale(scale);
 		box.enableCorners();
+		//weights: tubeness (Sato, as the resolver's connectivity), not the saliency
+		box.dTubenessAlpha = SteerableLineFilter.TUBENESS_ALPHA;
 
 		final int nThreads =  Runtime.getRuntime().availableProcessors();
 		final ExecutorService es = Executors.newFixedThreadPool( nThreads );

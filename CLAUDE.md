@@ -77,6 +77,11 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   The older debug displays (step cones, gap bridge, branch-first plan, junction map) were removed 2026-12-08.
 - `MathBox` / `LineField` / `MovingBoxLineField`: the input smoothed with the tracing sigma (`enableSmoothed`, `smoothedAt`)
   and the background estimate (`background`, the mode).
+- Tubeness (from 2026-12-08 the name for the Sato et al. 1998 line measure, alpha 0.5, gammas 1;
+  `SteerableLineFilter.TUBENESS_ALPHA`, `satoEigen`): semi-auto tracing uses it instead of the saliency for its weights
+  (`TraceBoxMath` sets `MathBox.dTubenessAlpha`, computed in `EigenValVecSymmDecomposition` from the same eigenvalues;
+  directions and corners unchanged). One-click tracing (stepper, start, trigger, arms) still uses the saliency; only the
+  resolver's connectivity uses tubeness. Moving one-click to tubeness is a later, separately measured step (Eugene).
 
 Test benches (`src/test/java/bigtrace/oneclick`), headless:
 

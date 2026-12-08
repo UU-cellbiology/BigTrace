@@ -70,6 +70,10 @@ public class MathBox
 	/** the input smoothed with the kernel sigma (enableSmoothed), null if not enabled **/
 	ArrayImg<FloatType, FloatArray> smoothImg = null;
 
+	/** the weights in salImg: NaN (default) the saliency, otherwise tubeness, the line measure of Sato et al. 1998 with this alpha
+	 * (EigenValVecSymmDecomposition.dTubenessAlpha; semi-auto tracing). One-click tracing uses the saliency. **/
+	public double dTubenessAlpha = Double.NaN;
+
 	/** scale (voxels) per axis of the normalised derivatives (setScale) **/
 	final double [] scale = new double [] {1.0, 1.0, 1.0};
 
@@ -370,6 +374,7 @@ public class MathBox
 	public void computeSaliency(final int nThreads, final ExecutorService es)
 	{
 		final EigenValVecSymmDecomposition<FloatType> mEV = new EigenValVecSymmDecomposition<>(3);
+		mEV.dTubenessAlpha = dTubenessAlpha;
 		final boolean bThreads = es != null && nThreads > 1;
 		if(cornImg != null)
 		{

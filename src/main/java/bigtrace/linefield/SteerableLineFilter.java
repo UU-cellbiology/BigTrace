@@ -139,8 +139,19 @@ public class SteerableLineFilter
 		final double [] w = new double[3];
 		final double [][] V = new double[3][3];
 		eigenSym3(h, w, V);
-		java.util.Arrays.sort(w);
-		final double l1 = w[2], l2 = w[1], l3 = w[0];
+		return satoEigen(w, alpha, g12, g23);
+	}
+
+	/** tubeness: the line measure of Sato et al. 1998 with alpha TUBENESS_ALPHA, gammas 1 (the resolver's connectivity with the user
+	 * preset, semi-auto tracing) **/
+	public static final double TUBENESS_ALPHA = 0.5;
+
+	/** the line measure of Sato et al. 1998 (see sato) from the three eigenvalues w of the hessian, in any order (w is not changed) **/
+	public static double satoEigen(final double [] w, final double alpha, final double g12, final double g23)
+	{
+		final double [] s = w.clone();
+		java.util.Arrays.sort(s);
+		final double l1 = s[2], l2 = s[1], l3 = s[0];
 		if(!(l2 < 0) || !(l3 < l2 || l3 == l2))
 			return 0.0;
 		final double a2 = -l2;

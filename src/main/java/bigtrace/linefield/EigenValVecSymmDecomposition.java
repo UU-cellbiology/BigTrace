@@ -60,6 +60,11 @@ public class EigenValVecSymmDecomposition < T extends RealType< T > >
    //RealCompositeSymmetricMatrix< T > Vm;
    private final double[][] V;
 
+   /** weights: NaN (default) the saliency (minus the sum of the two eigenvalues other than the smallest in absolute value, if both
+    * are not positive, otherwise 0); otherwise tubeness, the line measure of Sato et al. 1998 with this alpha and gammas 1
+    * (SteerableLineFilter.satoEigen; 3D only). The directions and corners do not change. **/
+   public double dTubenessAlpha = Double.NaN;
+
 
 /* ------------------------
    Constructors
@@ -81,6 +86,7 @@ public class EigenValVecSymmDecomposition < T extends RealType< T > >
 		   final RandomAccessibleInterval< T > eWeight)
    {
 	   EigenValVecSymmDecomposition<T> dCalc = new EigenValVecSymmDecomposition<>(eWeight.numDimensions());
+	   dCalc.dTubenessAlpha = dTubenessAlpha;
 	   
 	   dCalc.computeVWRAI(  RAIin, eVector, eWeight);
    }
@@ -197,6 +203,7 @@ public void computeVWRAI( final RandomAccessibleInterval< T > tensor,
 		   final RandomAccessibleInterval< T > eCorners)
    {
 	   EigenValVecSymmDecomposition<T> dCalc = new EigenValVecSymmDecomposition<>(eWeight.numDimensions());
+	   dCalc.dTubenessAlpha = dTubenessAlpha;
 	   
 	   dCalc.computeVWCRAI(  RAIin, eVector, eWeight, eCorners);
    }
@@ -345,7 +352,11 @@ public void computeVWCRAI( final RandomAccessibleInterval< T > tensor,
     		   }
     	   }
        }       
-       if(bBothNegative)
+       if(!Double.isNaN(dTubenessAlpha))
+       {
+    	   weight.setReal(SteerableLineFilter.satoEigen(dEV, dTubenessAlpha, 1, 1));
+       }
+       else if(bBothNegative)
        {
     	   weight.setReal(dWeight);
        }
@@ -446,7 +457,11 @@ public void computeVWCRAI( final RandomAccessibleInterval< T > tensor,
     		   
     	   }
        }       
-       if(bBothNegative)
+       if(!Double.isNaN(dTubenessAlpha))
+       {
+    	   weight.setReal(SteerableLineFilter.satoEigen(dEV, dTubenessAlpha, 1, 1));
+       }
+       else if(bBothNegative)
        {
     	   weight.setReal(dWeight);
        }
