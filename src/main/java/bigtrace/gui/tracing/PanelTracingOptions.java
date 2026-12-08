@@ -7,6 +7,7 @@ import java.awt.Insets;
 import java.awt.event.ActionListener;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -17,6 +18,9 @@ import javax.swing.event.DocumentListener;
 
 import bigtrace.BigTrace;
 import bigtrace.gui.panels.NumberField;
+import bigtrace.measure.CurveSDEstimate;
+import bigtrace.rois.AbstractCurve3D;
+import bigtrace.rois.Roi3D;
 import ij.Prefs;
 
 
@@ -45,6 +49,8 @@ public class PanelTracingOptions extends JPanel
 	final JComboBox<String> cbEstimateThicknessMode = new JComboBox<>(sEstimateMode);
 	final NumberField cbEstimateThicknessCoeff = new NumberField(2);
 	final JCheckBox cbEstimateThickness = new JCheckBox(" Set ROI diameter ");	
+	/** estimates the curve SDs from the selected curve ROI (CurveSDEstimate), result in the console **/
+	final JButton butEstimateSD = new JButton("Estimate SD from selected ROI");
 	
 	public PanelTracingOptions(final BigTrace<?> bt_)
 	{
@@ -96,6 +102,15 @@ public class PanelTracingOptions extends JPanel
 			});
 		}
 		
+		gbc.gridx = 0;
+		gbc.gridy++;
+		gbc.gridwidth = 3;
+		butEstimateSD.setToolTipText("<html>Fits the cross-sections of the selected traced curve (analysis channel, current time point)<br>"
+				+ "and prints the SD per axis to the console (Window > Console); the fields are not changed</html>");
+		butEstimateSD.addActionListener(e -> estimateSD());
+		this.add(butEstimateSD, gbc);
+		gbc.gridwidth = 1;
+
 		JPanel panEstimate = new JPanel(new GridBagLayout());
 		GridBagConstraints gbc2 = new GridBagConstraints();
 		gbc2.gridx = 0;
@@ -149,6 +164,44 @@ public class PanelTracingOptions extends JPanel
 
 	}
 	
+	/** the curve SD estimate of the selected ROI (CurveSDEstimate), started from the typed SDs, printed to the console **/
+	void estimateSD()
+	{
+		final Roi3D roi = bt.roiManager.getActiveRoi();
+		if(!(roi instanceof AbstractCurve3D))
+		{
+			System.out.println("Curve SD estimate: select a curve ROI (trace or polyline) first");
+			return;
+		}
+		final double [] guess = new double[3];
+		try
+		{
+			for(int d = 0; d < 3; d++)
+				guess[d] = Double.parseDouble(nfSigmas[d].getText());
+		}
+		catch(NumberFormatException e)
+		{
+			for(int d = 0; d < 3; d++)
+				guess[d] = bt.btData.sigmaTrace[d];
+		}
+		butEstimateSD.setEnabled(false);
+		new Thread(() ->
+		{
+			try
+			{
+				System.out.println(CurveSDEstimate.estimateForRoi(bt, (AbstractCurve3D) roi, guess));
+			}
+			catch(final RuntimeException ex)
+			{
+				ex.printStackTrace();
+			}
+			finally
+			{
+				javax.swing.SwingUtilities.invokeLater(() -> butEstimateSD.setEnabled(true));
+			}
+		}).start();
+	}
+
 	/** shows SD along axis d (text in pixels) in physical units **/
 	void updateSigmaUnits(final int d, final String sPixels)
 	{

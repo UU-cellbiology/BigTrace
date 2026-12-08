@@ -82,6 +82,13 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   (`TraceBoxMath` sets `MathBox.dTubenessAlpha`, computed in `EigenValVecSymmDecomposition` from the same eigenvalues;
   directions and corners unchanged). One-click tracing (stepper, start, trigger, arms) still uses the saliency; only the
   resolver's connectivity uses tubeness. Moving one-click to tubeness is a later, separately measured step (Eugene).
+- `bigtrace.measure.CurveSDEstimate` (2026-12-08): the curve SD per axis from a traced curve. At points along it (not near the
+  ends, not where it bends tighter than 3 SDs) the voxels of a thin slab perpendicular to the curve are fitted with background +
+  2D Gaussian (LM); the plane covariances are B^T diag(s^2) B, so (sx^2, sy^2, sz^2) by linear least squares ("free", flagged
+  NOT CONSTRAINED when the directions do not determine an axis, e.g. straight lines) and with sx = sy ("xy isotropic").
+  Button "Estimate SD from selected ROI" in the tracing options (`PanelTracingOptions`), result to the console, fields unchanged.
+  `CurveSDBench` (single curves, true and traced paths): noise-free straight and smooth curves exact (2.000 / 6.000), helix
+  within 2 %; SNR 3 xy isotropic 2.0-2.2, z within 5 %; fails on D2 s_z_tight (bends in z within its own z SD; warned).
 
 Test benches (`src/test/java/bigtrace/oneclick`), headless:
 
@@ -95,6 +102,7 @@ Test benches (`src/test/java/bigtrace/oneclick`), headless:
 | `JunctionBench` | the whole junction: arms on a tube, curvature, backward trace (`-noback` off), detector sets (`-dets`), entry offset (`-eback`, `-ebacknota`), bridge candidates (`-cone`), the stepper's exit arm | R5–R6, follow-ups |
 | `ParallelBrightnessBench` | brightness of parallel-pair traces against a single filament | R7 |
 | `KinkBench` | how sharply traces turn per step and over windows | follow-up |
+| `CurveSDBench` | `CurveSDEstimate` on the single curves, true and traced paths, from a start factor x the PSF | follow-up |
 | `ResolverBench` | the tracer with `bResolve` on every probe: first junction's decision (arms labelled), whole-trace outcome; `analysis/oneclick/d0/compare.py` compares with r8.py | D0 |
 
 Build and run (verified on this machine 2026-11-30; the pom's release 1.8 needs the Java 8 JDK, the default JDK 21 refuses it):
