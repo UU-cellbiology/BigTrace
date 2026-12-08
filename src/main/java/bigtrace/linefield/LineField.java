@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.linefield;
 
 import net.imglib2.Interval;
 

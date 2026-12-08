@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.linefield;
 
 import ij.ImagePlus;
 import ij.process.FloatProcessor;

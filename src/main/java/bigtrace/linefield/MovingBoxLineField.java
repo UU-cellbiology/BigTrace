@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.linefield;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -42,7 +42,7 @@ public class MovingBoxLineField < T extends RealType< T > > implements LineField
 	final double [] sigW = new double[3];
 	final double [] sigK = new double[3];
 
-	final MathBox box;
+	public final MathBox box;
 	@SuppressWarnings( "rawtypes" )
 	final Convolution [] conv;
 	ExecutorService es;

@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
-import bigtrace.math.OneClickCore;
+import bigtrace.oneclick.OneClickCore;
 import bigtrace.oneclick.MultiFilamentCases.MCase;
 import bigtrace.oneclick.MultiFilamentCases.Probe;
 import bigtrace.oneclick.MultiFilamentCases.Role;

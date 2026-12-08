@@ -6,9 +6,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-import bigtrace.math.JunctionDecision;
-import bigtrace.math.MovingBoxLineField;
-import bigtrace.math.OneClickCore;
+import bigtrace.junctions.JunctionDecision;
+import bigtrace.linefield.MovingBoxLineField;
+import bigtrace.oneclick.OneClickCore;
 import bigtrace.oneclick.MultiFilamentCases.MCase;
 import bigtrace.oneclick.MultiFilamentCases.Probe;
 import bigtrace.oneclick.MultiFilamentCases.Role;
@@ -238,7 +238,7 @@ public class ResolverExamples
 			sb.append(String.format(Locale.US, "\"%s\":{\"outcome\":\"%s\",\"stop\":\"%s\",\"p\":%s", mode == 0 ? "base" : "res", r.outcome, r.stop, pts(tr, 1)));
 			if(mode == 1 && bPrint)
 				for (int j = 0; j < core.decisions.size(); j++)
-					System.out.println(bigtrace.math.OCVisDebug.describeJunction(core.decisions.get(j), "junction " + (j + 1), core.voxelSize,
+					System.out.println(bigtrace.oneclick.OCVisDebug.describeJunction(core.decisions.get(j), "junction " + (j + 1), core.voxelSize,
 							core.sigma[0] * core.voxelSize[0]));
 			if(mode == 1)
 			{
@@ -320,7 +320,7 @@ public class ResolverExamples
 					if(bEig)
 					{
 						f.hessianAtVoxel(v, h);
-						bigtrace.math.SteerableLineFilter.eigenSym3(h, w, V);
+						bigtrace.linefield.SteerableLineFilter.eigenSym3(h, w, V);
 						Arrays.sort(w);
 						sl.append(first ? "" : ",").append(String.format(Locale.US, "%.4g,%.4g,%.4g", w[2], w[1], w[0]));
 					}

@@ -6,8 +6,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-import bigtrace.math.MathBox;
-import bigtrace.math.OneClickCore;
+import bigtrace.linefield.MathBox;
+import bigtrace.oneclick.OneClickCore;
 import bigtrace.oneclick.MultiFilamentCases.MCase;
 import bigtrace.oneclick.MultiFilamentCases.Probe;
 import bigtrace.oneclick.MultiFilamentCases.Role;

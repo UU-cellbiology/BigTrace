@@ -25,7 +25,7 @@ import bigtrace.gui.GBCHelper;
 import bigtrace.gui.TaskBT;
 import bigtrace.gui.panels.NumberField;
 import bigtrace.gui.panels.RangeSliderPanel;
-import bigtrace.math.FullAutoTrace;
+import bigtrace.oneclick.FullAutoTrace;
 import ij.Prefs;
 
 public class PanelFullAutoTrace < T extends RealType< T > & NativeType< T > > implements ActionListener

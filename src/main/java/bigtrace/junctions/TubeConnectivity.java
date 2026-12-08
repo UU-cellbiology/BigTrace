@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.junctions;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.PriorityQueue;
 
 import net.imglib2.type.numeric.RealType;
+import bigtrace.linefield.MovingBoxLineField;
+import bigtrace.linefield.SteerableLineFilter;
 
 /** Connectivity through the junction tube (FilamentResolver.bConnect): which of the entry and the arms are joined by the image inside
  * the tube, and the path between two of them.

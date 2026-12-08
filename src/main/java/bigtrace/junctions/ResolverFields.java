@@ -1,9 +1,12 @@
-package bigtrace.math;
+package bigtrace.junctions;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import net.imglib2.type.numeric.RealType;
+import bigtrace.linefield.LineField;
+import bigtrace.linefield.MovingBoxLineField;
+import bigtrace.oneclick.OneClickCore;
 
 /** How the junction resolver looks at the image: fields computed once over the region it needs (MovingBoxLineField.fixed), on the
  * trace's grid and with its background, and a stepper (walker) on them for line points and short traces. Units: PSF SDs (psf, the

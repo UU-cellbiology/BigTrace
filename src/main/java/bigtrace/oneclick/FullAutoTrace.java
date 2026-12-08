@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.oneclick;
 import java.util.concurrent.ExecutionException;
 
 import javax.swing.ImageIcon;

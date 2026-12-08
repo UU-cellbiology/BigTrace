@@ -3,8 +3,8 @@ package bigtrace.oneclick;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import bigtrace.math.LineField;
-import bigtrace.math.MathBox;
+import bigtrace.linefield.LineField;
+import bigtrace.linefield.MathBox;
 import net.imglib2.FinalInterval;
 import net.imglib2.Interval;
 import net.imglib2.RandomAccessibleInterval;

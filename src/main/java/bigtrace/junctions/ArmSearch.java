@@ -1,9 +1,11 @@
-package bigtrace.math;
+package bigtrace.junctions;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import net.imglib2.type.numeric.RealType;
+import bigtrace.linefield.MovingBoxLineField;
+import bigtrace.oneclick.OneClickCore;
 
 /** Where filaments leave a junction (FilamentResolver, parameters there): the arms, line points on the surface of a tube around the
  * stretch of the trace through the junction, and the bridge candidates, line points in a cone ahead of the separation point. Each

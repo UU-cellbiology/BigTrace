@@ -1,7 +1,8 @@
-package bigtrace.math;
+package bigtrace.junctions;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import bigtrace.linefield.LineField;
 
 /** Cheap signals, computed at every step of a trace, that another filament is close ("Findings: Tracer multiple filaments", M3c),
  * for calling a resolver:

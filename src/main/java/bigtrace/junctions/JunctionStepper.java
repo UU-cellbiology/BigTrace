@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.junctions;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -8,14 +8,16 @@ import java.util.List;
 import net.imglib2.Interval;
 import net.imglib2.util.LinAlgHelpers;
 
-import bigtrace.math.OneClickCore.Stop;
+import bigtrace.oneclick.OneClickCore.Stop;
+import bigtrace.linefield.MovingBoxLineField;
+import bigtrace.oneclick.OneClickCore;
 
 /** Stepping with junctions resolved (OneClickCore.bResolve): Steger's steps of the core, and when the trigger fires (after
  * dTriggerStartSD) or the trace stalls, a junction: the trace follows the merged ridge to the separation point and on until it
  * leaves the junction, the resolver (FilamentResolver) decides, and the trace keeps the stepper's points, continues on another arm or
  * a bridge (joined from the entry by a curve, or along the path through the tube with connectivity) or stops at the entry. The
  * points are returned one by one (step), so the caller sees one trace. **/
-class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
+public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 {
 	final OneClickCore< T > core;
 	/** the trace of the current direction (since begin) **/
@@ -35,7 +37,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	/** the trace has ended and its held points were moved to out (FilamentResolver.ENTRY_BACK_SD) **/
 	boolean bEnded = false;
 
-	JunctionStepper(final OneClickCore< T > core_)
+	public JunctionStepper(final OneClickCore< T > core_)
 	{
 		core = core_;
 	}
@@ -47,7 +49,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	}
 
 	/** a new direction from the core's current point **/
-	void begin()
+	public void begin()
 	{
 		tr.clear();
 		core.decisions.clear();
@@ -62,7 +64,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	}
 
 	/** the next point of the trace (input voxels), or null (core.stopReason) **/
-	double [] step()
+	public double [] step()
 	{
 		final double SD = sd();
 		while (true)
@@ -423,7 +425,7 @@ class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > >
 	}
 
 	/** adds the current point and the trigger's signals to the trace **/
-	void record()
+	public void record()
 	{
 		final FilamentTrigger t = core.trigger;
 		tr.add(core.pos, core.physOf(core.pos), new double [] {t.mu1, t.A, t.ic, t.icRef}, t.fired ? t.reason : "", core.dir);

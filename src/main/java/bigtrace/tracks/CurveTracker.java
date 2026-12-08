@@ -19,8 +19,8 @@ import net.imglib2.view.Views;
 
 import bigtrace.BigTrace;
 import bigtrace.BigTraceBGTask;
-import bigtrace.math.OneClickTrace;
-import bigtrace.math.RoiTraceMask;
+import bigtrace.oneclick.OneClickTrace;
+import bigtrace.oneclick.RoiTraceMask;
 import bigtrace.measure.MeasureValues;
 import bigtrace.roimanager.Roi3DGroup;
 import bigtrace.rois.AbstractCurve3D;

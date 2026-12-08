@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.oneclick;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,6 +10,14 @@ import net.imglib2.RandomAccess;
 import net.imglib2.RandomAccessibleInterval;
 import net.imglib2.type.numeric.RealType;
 import net.imglib2.util.LinAlgHelpers;
+import bigtrace.junctions.FilamentResolver;
+import bigtrace.junctions.FilamentTrigger;
+import bigtrace.junctions.JunctionDecision;
+import bigtrace.junctions.JunctionStepper;
+import bigtrace.linefield.LineField;
+import bigtrace.linefield.MathBox;
+import bigtrace.linefield.MovingBoxLineField;
+import bigtrace.linefield.SteerableLineFilter;
 
 /** One-click tracing algorithm, without any UI (OneClickTrace builds the ROI from it).
  * <p>
@@ -82,7 +90,7 @@ public class OneClickCore < T extends RealType< T > >
 	public Predicate<long[]> occupied = null;
 
 	/** during a junction (JunctionStepper, MASKED): line points (working voxels) where it is true are not used **/
-	Predicate<double[]> junctionMask = null;
+	public Predicate<double[]> junctionMask = null;
 
 	/** if not null, the candidates of each step are reported to it (debugging, the harness) **/
 	public java.util.function.Consumer<String> log = null;
@@ -126,11 +134,11 @@ public class OneClickCore < T extends RealType< T > >
 
 	//------------------ state
 
-	RandomAccessibleInterval< T > input;
+	public RandomAccessibleInterval< T > input;
 	RandomAccess< T > raInput;
 
 	/** the line field (hessian, saliency, directions) the tracing runs on; its grid voxels are the working voxels **/
-	LineField field;
+	public LineField field;
 	/** the field the core makes itself (init): a box that moves with the trace **/
 	MovingBoxLineField< T > boxField;
 	/** true after the box of the field was recomputed (cleared by the caller, e.g. to show it) **/
@@ -138,11 +146,11 @@ public class OneClickCore < T extends RealType< T > >
 
 	/** working (grid) voxel size, physical **/
 	final double [] vs = new double[3];
-	double dMinVox = 1.0;
+	public double dMinVox = 1.0;
 
 	/** current point (working voxels) and line direction (physical, unit, oriented along the tracing) **/
-	final double [] pos = new double[3];
-	final double [] dir = new double[3];
+	public final double [] pos = new double[3];
+	public final double [] dir = new double[3];
 
 	/** why the last step returned null **/
 	public Stop stopReason = Stop.NONE;
@@ -152,7 +160,7 @@ public class OneClickCore < T extends RealType< T > >
 	final List<int[]> [] neighborsArr = new ArrayList[27];
 
 	/** traced points (working voxels) for the self-intersection test **/
-	final TracedPoints traced = new TracedPoints();
+	public final TracedPoints traced = new TracedPoints();
 
 	/** neighbour sets filled **/
 	boolean bNeighbors = false;
@@ -186,7 +194,7 @@ public class OneClickCore < T extends RealType< T > >
 	}
 
 	/** steps on the field f (e.g. a fixed region) without a box of its own: for the resolver's backward traces and line points **/
-	void attach(final LineField f, final RandomAccessibleInterval< T > input_)
+	public void attach(final LineField f, final RandomAccessibleInterval< T > input_)
 	{
 		if(!bNeighbors)
 		{
@@ -391,7 +399,7 @@ public class OneClickCore < T extends RealType< T > >
 	}
 
 	/** the trigger signals at the current point **/
-	void observeTrigger()
+	public void observeTrigger()
 	{
 		ensureBox(pos);
 		final double [] sigPhys = new double[3];
@@ -420,13 +428,13 @@ public class OneClickCore < T extends RealType< T > >
 	}
 
 	/** the grid position of the physical position x **/
-	double [] gridOf(final double [] x)
+	public double [] gridOf(final double [] x)
 	{
 		return field.toGrid(new double [] {x[0] / voxelSize[0], x[1] / voxelSize[1], x[2] / voxelSize[2]});
 	}
 
 	/** the physical position of the grid position x **/
-	double [] physOf(final double [] x)
+	public double [] physOf(final double [] x)
 	{
 		final double [] p = field.toInput(x);
 		for (int d = 0; d < 3; d++)
@@ -436,7 +444,7 @@ public class OneClickCore < T extends RealType< T > >
 
 	/** Steger's linking step from the current point: the next point (voxels, also added to the traced points),
 	 * or null (stopReason) **/
-	double [] stepPlain()
+	public double [] stepPlain()
 	{
 		ensureBox(pos);
 		final long [] gc = new long[3];

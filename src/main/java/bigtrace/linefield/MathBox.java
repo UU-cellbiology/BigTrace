@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.linefield;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,30 +43,30 @@ import net.imglib2.view.Views;
 public class MathBox
 {
 	/** size of the box (voxels) **/
-	final long [] dims = new long[3];
+	public final long [] dims = new long[3];
 
 	/** number of voxels of the box **/
-	final int nVol;
+	public final int nVol;
 
 	/** position of the first voxel of the box **/
-	final long [] boxMin = new long[3];
+	public final long [] boxMin = new long[3];
 
 	/** scale-normalised hessian at the voxels of the box (6 components: xx, xy, xz, yy, yz, zz) **/
 	final ArrayImg<FloatType, FloatArray> hessImg;
 
 	/** line saliency at the voxels of the box (computeSaliency) **/
-	final ArrayImg<FloatType, FloatArray> salImg;
+	public final ArrayImg<FloatType, FloatArray> salImg;
 
 	/** line direction (eigenvector of the smallest absolute eigenvalue, voxel units, unit length)
 	 * at the voxels of the box (3 components, computeSaliency) **/
-	final ArrayImg<FloatType, FloatArray> vecImg;
+	public final ArrayImg<FloatType, FloatArray> vecImg;
 
 	/** scale-normalised gradient at the voxels of the box (3 components), only if enabled (enableGradient) **/
 	ArrayImg<FloatType, FloatArray> gradImg = null;
 
 	/** line corners (EigenValVecSymmDecomposition.computeVWCRAI) at the voxels of the box,
 	 * only if enabled (enableCorners) **/
-	ArrayImg<FloatType, FloatArray> cornImg = null;
+	public ArrayImg<FloatType, FloatArray> cornImg = null;
 	/** the input smoothed with the kernel sigma (enableSmoothed), null if not enabled **/
 	ArrayImg<FloatType, FloatArray> smoothImg = null;
 

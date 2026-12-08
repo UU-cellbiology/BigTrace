@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.junctions;
 
 import java.util.ArrayList;
 import java.util.Arrays;

@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.oneclick;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -6,7 +6,7 @@ import java.util.HashMap;
 
 /** The points of a trace (working voxels) in a spatial hash of rounded positions, for the self-intersection test of one-click
  * tracing (OneClickCore). **/
-class TracedPoints
+public class TracedPoints
 {
 	private final HashMap<Long, ArrayList<double[]>> cells = new HashMap<>();
 
@@ -15,13 +15,13 @@ class TracedPoints
 		cells.clear();
 	}
 
-	void add(final double [] x)
+	public void add(final double [] x)
 	{
 		cells.computeIfAbsent( key(x), k -> new ArrayList<>() ).add( x.clone() );
 	}
 
 	/** removes one point equal to x **/
-	void remove(final double [] x)
+	public void remove(final double [] x)
 	{
 		final ArrayList<double[]> cell = cells.get( key(x) );
 		if(cell == null)

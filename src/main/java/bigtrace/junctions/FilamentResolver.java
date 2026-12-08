@@ -1,10 +1,13 @@
-package bigtrace.math;
+package bigtrace.junctions;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 import net.imglib2.type.numeric.RealType;
+import bigtrace.linefield.MathBox;
+import bigtrace.linefield.MovingBoxLineField;
+import bigtrace.oneclick.OneClickCore;
 
 /** The multi-filament resolver of one-click tracing ("Findings: multi filament resolver", summary items 1-5), the decision at one
  * junction. OneClickCore finds the junction (the trigger, following the merged ridge to the separation point, the stepper's own way

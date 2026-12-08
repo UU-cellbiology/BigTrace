@@ -36,7 +36,15 @@ Read it before working on one-click tracing; the findings documents below hold t
 
 ## State of the code
 
-Main code (`src/main/java/bigtrace/math`):
+Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
+
+- `bigtrace.linefield`: `LineField`, `MovingBoxLineField`, `MathBox`, `DownsampleGrid`, `SteerableLineFilter`,
+  `EigenValVecSymmDecomposition`, `DerivConvolutionKernels` (the hessian, saliency, Sato, directions);
+- `bigtrace.junctions`: `FilamentTrigger`, `FilamentResolver`, `JunctionDecision`, `JunctionStepper`, `JunctionGeometry`,
+  `ArmSearch`, `ArmMatching`, `TubeConnectivity`, `ResolverFields`, `DirectionTrace`;
+- `bigtrace.oneclick`: `OneClickCore`, `OneClickTrace`, `FullAutoTrace`, `TracedPoints`, `NeighborsHashMap`, `RoiTraceMask`,
+  `OCVisDebug` (the test benches share the package);
+- `bigtrace.math`: semi-auto tracing (`TraceBoxMath`, `TracingBGVect`, `DijkstraFHRestrictVector`, `FibonacciHeap`).
 
 - `FilamentTrigger`: the trigger signals at each trace point: mu1 (largest eigenvalue of the saliency-weighted orientation
   tensor in a ball of 1 SIGMA; fires < 0.94), A (forward contrast 2 SIGMA ahead; > 0.20), B (orientation-corrected

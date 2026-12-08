@@ -1,4 +1,4 @@
-package bigtrace.math;
+package bigtrace.oneclick;
 
 import com.jogamp.opengl.GL3;
 
@@ -26,6 +26,7 @@ import net.imglib2.img.array.ArrayImgs;
 import net.imglib2.img.basictypeaccess.array.ByteArray;
 import net.imglib2.type.numeric.integer.UnsignedByteType;
 import net.imglib2.view.Views;
+import bigtrace.junctions.JunctionDecision;
 
 /** Debug view of one-click tracing (BigTrace.bOCVisDebugEnabled): the decisions of the junction resolver (OneClickCore.bResolve),
  * shown during live tracing (OneClickTrace.showJunctions).

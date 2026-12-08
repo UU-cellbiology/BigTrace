@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import bigtrace.math.OneClickCore;
+import bigtrace.oneclick.OneClickCore;
 import bigtrace.oneclick.SyntheticCase.Curve;
 import net.imglib2.img.array.ArrayImg;
 import net.imglib2.img.array.ArrayImgs;
