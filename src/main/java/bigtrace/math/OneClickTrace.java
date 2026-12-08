@@ -404,6 +404,9 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		}
 		releaseMultiThread();
 		bt.visualBoxes.bShowTraceBox = false;
+		//the junction field of the debug view is removed, the raw data restored
+		if(bt.ocVisDebug != null)
+			bt.ocVisDebug.endTrace();
 		bt.roiManager.rmPanel.setOneClickTracing( false );
 
 		//deselect the trace if we just made it

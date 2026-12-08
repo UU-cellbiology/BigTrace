@@ -63,7 +63,8 @@ Main code (`src/main/java/bigtrace/math`):
   `ResolverExamples -preset -print`). It also shows the resolver's field over the junction as a BVV source, as the semi-auto
   trace box (`FilamentResolver.bKeepField`, `JunctionDecision.fieldSal` / `fieldMeasure`; `nJunctionField`: by default the
   tube, R + 0.5 SDs around the stretch, with the connectivity's measure (Sato alpha 0.5; 255 = 2 x its reference, so the
-  0.2 threshold is at 26), or the whole box with the saliency, 255 = 2 x salRef). The field is computed in full over the box around the
+  0.2 threshold is at 26), or the whole box with the saliency, 255 = 2 x salRef; Fire LUT, display 0-150 at first; removed and
+  the raw data restored at the end of the trace). The field is computed in full over the box around the
   stretch (R + 1 SDs); arms are read on the tube's shell only, the connectivity (Sato) on all voxels inside the tube.
   The older debug displays (step cones, gap bridge, branch-first plan, junction map) were removed 2026-12-08.
 - `MathBox` / `LineField` / `MovingBoxLineField`: the input smoothed with the tracing sigma (`enableSmoothed`, `smoothedAt`)

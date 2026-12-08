@@ -39,7 +39,9 @@ import net.imglib2.view.Views;
  * connectivity's threshold CONNECT_FRAC 0.2 is at 26); over the whole box (JF_BOX) the saliency, 255 = dJFieldMaxRef x the trace's
  * saliency reference (salRef). The raw data (analysis channel) is hidden while it is shown if the semi-auto trace box hides it
  * (BigTraceData.nTraceBoxView 1).
- * All stays until the next decision or the next trace (clearJunction); the field is also removed when the debug view is switched off.
+ * The field is shown with the Fire LUT, display range 0-150 at first (then as the user left it), and stays until the next decision or
+ * the end of the trace (endTrace); the lines and points stay until the next decision or the next trace (clearJunction). Switching the
+ * debug view off removes all.
  * Updates come from the tracing thread, drawing from the render thread: both are synchronized.
  * BVV sources are added/removed on the event dispatch thread. **/
 public class OCVisDebug
@@ -431,16 +433,25 @@ public class OCVisDebug
 			src.setRenderType(bt.btData.nRenderMethod);
 			src.setDisplayRangeBounds(0, 255);
 			src.setAlphaRangeBounds(0, 255);
+			//the LUT is not part of the stored settings
+			src.setLUT( "Fire" );
 			if(bcField.bInit)
 				bcField.setBC(src);
 			else
 			{
 				src.setDisplayRange(0.0, 150.0);
 				src.setAlphaRange(0.0, 255.0);
-				src.setLUT( "Fire" );
 			}
 			bvvField = src;
 		});
+	}
+
+	/** end of a trace (OneClickTrace.done): the field is removed and the raw data restored, the lines and points stay until the next
+	 * trace **/
+	public void endTrace()
+	{
+		hideField();
+		bt.repaintBVV();
 	}
 
 	/** removes the field from BVV and restores the raw data **/
