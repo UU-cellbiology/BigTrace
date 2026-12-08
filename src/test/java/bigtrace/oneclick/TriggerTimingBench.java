@@ -39,6 +39,7 @@ public class TriggerTimingBench
 				case "-snr": snrs = Arrays.stream(args[++i].split(",")).mapToDouble(Double::parseDouble).toArray(); break;
 				case "-out": sOut = args[++i]; break;
 				case "-perclick": MultiFilamentBench.bPerClick = true; break;
+				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
 				case "-tubeness": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
 				case "-onesided": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
@@ -78,6 +79,7 @@ public class TriggerTimingBench
 		}
 		core.bTrigger = true;
 		core.dTubenessAlpha = MultiFilamentBench.dTubeness;
+		core.trigger.MU1_POWER = MultiFilamentBench.dMu1Pow;
 		core.init();
 		core.setInput(img);
 		for (int k = 0; k < c.probes.size(); k++)

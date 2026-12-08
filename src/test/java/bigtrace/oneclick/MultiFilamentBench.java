@@ -110,6 +110,7 @@ public class MultiFilamentBench
 				case "-puncta": bPuncta = true; break;
 				case "-perclick": bPerClick = true; break;
 				case "-trigger": bTrig = true; break;
+				case "-mu1pow": dMu1Pow = Double.parseDouble(args[++i]); break;
 				case "-tubeness": dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
 				case "-onesided": dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
 				case "-quick": datas = Arrays.asList("A"); snrs = new double [] {0}; break;
@@ -168,6 +169,8 @@ public class MultiFilamentBench
 
 	/** -tubeness: the line measure of the tracer (OneClickCore.dTubenessAlpha), NaN the saliency **/
 	static double dTubeness = Double.NaN;
+	/** -mu1pow p: FilamentTrigger.MU1_POWER **/
+	static double dMu1Pow = 1.0;
 
 	/** traces every probe of case c in one image **/
 	public static List<Result> runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double spacing, final double snr, final int seed,
@@ -182,6 +185,7 @@ public class MultiFilamentBench
 		}
 		core.bTrigger = bTrig;
 		core.dTubenessAlpha = dTubeness;
+		core.trigger.MU1_POWER = dMu1Pow;
 		core.init();
 		core.setInput(img);
 		final ArrayList<Result> out = new ArrayList<>();

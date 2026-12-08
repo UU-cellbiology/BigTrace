@@ -80,6 +80,7 @@ public class ResolverBench
 				case "-preset": bPreset = true; break;
 				case "-tube": bTube = true; break;
 				case "-ebackb": bEBackB = true; break;
+				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
 				case "-tubeness": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
 				case "-onesided": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
@@ -196,6 +197,7 @@ public class ResolverBench
 		}
 		core.bResolve = true;
 		core.dTubenessAlpha = MultiFilamentBench.dTubeness;
+		core.trigger.MU1_POWER = MultiFilamentBench.dMu1Pow;
 		core.resolver.R_TUBE = dRTube;
 		core.resolver.bConnect = !Double.isNaN(dConnect);
 		if(core.resolver.bConnect)

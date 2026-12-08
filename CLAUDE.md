@@ -93,6 +93,10 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   TriggerTimingBench `-perclick -tubeness|-onesided`): tube, arms found and their positions the same for all three measures; with
   tubeness mu1 fires later at kissing pairs (B first), and B gets no heading step-back. `FilamentResolver.ENTRY_BACK_B` (bench
   `-ebackb`, default off): kiss straight back to 100 % with tubeness (2026-12-08).
+  Full bench (`d0/ebackb_cmp.py`), multi % right: saliency 64.4 (+B 64.1), one-sided 64.3 (+B 64.6), one-sided with
+  `FilamentTrigger.MU1_POWER` 0.5 (bench `-mu1pow`; mu1 weight = measure^0.5, matches the saliency's profile across a filament)
+  64.4 (+B 64.5); kiss straight 82 -> 93 with the power alone, 100 with +B. Power 0.5 deepens mu1 dips on single curves
+  (`d0/mu1pow_cmp.py`), outcomes unchanged there.
 - `bigtrace.measure.CurveSDEstimate` (2026-12-08): the curve SD per axis from a traced curve. At points along it (not near the
   ends, not where it bends tighter than 3 SDs) the voxels of a thin slab perpendicular to the curve are fitted with background +
   2D Gaussian (LM); the plane covariances are B^T diag(s^2) B, so (sx^2, sy^2, sz^2) by linear least squares ("free", flagged

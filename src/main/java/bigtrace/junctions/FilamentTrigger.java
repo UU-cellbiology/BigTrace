@@ -29,6 +29,9 @@ public class FilamentTrigger
 	public double REF_FROM_SD = 4.0;
 	public double REF_TO_SD = 12.0;
 	public double SAL_FRAC = 0.3;
+	/** the weight of a voxel in mu1 is the line measure to this power (1: the measure itself; experimental, a power below 1 widens
+	 * tubeness's profile across a filament towards the saliency's); SAL_FRAC applies to the weight **/
+	public double MU1_POWER = 1.0;
 	/** which signals may fire (the detector set; all three by default); the values are computed either way **/
 	public boolean bMu1 = true, bA = true, bB = true;
 
@@ -155,9 +158,10 @@ public class FilamentTrigger
 						r += (v[d] - p[d]) * (v[d] - p[d]) / (sig[d] * sig[d]);
 					if(r > BALL_SD * BALL_SD)
 						continue;
-					final double s = field.saliencyAndVectorAtVoxel(v, vec);
-					if(!(s > 0))
+					final double s0 = field.saliencyAndVectorAtVoxel(v, vec);
+					if(!(s0 > 0))
 						continue;
+					final double s = MU1_POWER == 1.0 ? s0 : Math.pow(s0, MU1_POWER);
 					final double [] ph = {vec[0] * vs[0], vec[1] * vs[1], vec[2] * vs[2]};
 					final double n = Math.sqrt(ph[0] * ph[0] + ph[1] * ph[1] + ph[2] * ph[2]);
 					if(n == 0)
