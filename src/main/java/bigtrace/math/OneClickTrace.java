@@ -92,6 +92,8 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		core.bResolve = bt.btData.bOCJunctions;
 		if(core.bResolve)
 			core.resolver.setUserPreset();
+		core.resolver.bKeepField = core.bResolve && bLiveUpdate && bt.bOCVisDebugEnabled && bt.ocVisDebug != null
+				&& bt.ocVisDebug.nJunctionField != OCVisDebug.JF_OFF;
 		core.init();
 		nPointPerSegment = bt.btData.nVertexPlacementPointN;
 		if(bt.btData.bEstimateROIThicknessFromParams)

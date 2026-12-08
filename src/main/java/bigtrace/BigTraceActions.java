@@ -508,7 +508,11 @@ public class BigTraceActions < T extends RealType< T > & NativeType< T > >
 		if(bt.bOCVisDebugEnabled )
 			bt.bvvViewer.showMessage("One Click debug view ON");
 		else
+		{
 			bt.bvvViewer.showMessage("One Click debug view OFF");
+			if(bt.ocVisDebug != null)
+				bt.ocVisDebug.clearJunction();
+		}
 	}
 	
 	/** selects ROI upon user click **/

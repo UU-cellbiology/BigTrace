@@ -60,7 +60,11 @@ Main code (`src/main/java/bigtrace/math`):
   d0/preset_chk.py). Also applies to full auto tracing (it uses `OneClickTrace`). With the one-click debug view on
   (`bOCVisDebugEnabled`), live tracing shows every decision in BVV (`OCVisDebug.showJunction`: entry and heading, stretch,
   arms, join, mask, a message, a 1.5 s pause) and prints it to the console (`OCVisDebug.describeJunction`; headless:
-  `ResolverExamples -preset -print`).
+  `ResolverExamples -preset -print`). It also shows the resolver's field over the junction as a BVV source, as the semi-auto
+  trace box (`FilamentResolver.bKeepField`, `JunctionDecision.fieldSal`; saliency, 255 = 2 x salRef; `nJunctionField`: the
+  tube, R + 0.5 SDs around the stretch, by default, or the whole box). The field is computed in full over the box around the
+  stretch (R + 1 SDs); arms are read on the tube's shell only, the connectivity (Sato) on all voxels inside the tube.
+  The older debug displays (step cones, gap bridge, branch-first plan, junction map) were removed 2026-12-08.
 - `MathBox` / `LineField` / `MovingBoxLineField`: the input smoothed with the tracing sigma (`enableSmoothed`, `smoothedAt`)
   and the background estimate (`background`, the mode).
 

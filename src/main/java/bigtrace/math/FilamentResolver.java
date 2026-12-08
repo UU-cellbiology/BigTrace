@@ -81,6 +81,8 @@ public class FilamentResolver < T extends RealType< T > >
 	public boolean ENTRY_BACK_HEADING = false;
 
 	//------------------ bridge
+	/** keep the field over the junction in the decision, for display (OCVisDebug; JunctionDecision.fieldSal) **/
+	public boolean bKeepField = false;
 	public boolean bBridge = true;
 	public double CONE_DEG = 45;
 	public double CONE_LEN = 25;
@@ -170,6 +172,8 @@ public class FilamentResolver < T extends RealType< T > >
 			return dc;
 		}
 		dc.salRef = saliencyReference(fj, pts, iT);
+		if(bKeepField)
+			keepField(dc, fj, stretch);
 		findArms(dc, fj, pts, stretch);
 
 		//joint assignment of the entry (first) and the arms
@@ -280,6 +284,36 @@ public class FilamentResolver < T extends RealType< T > >
 				hi[d] = Math.max(hi[d], pts.get(i)[d] + core.voxelSize[d]);
 			}
 		return fields.region(lo, hi, 0);
+	}
+
+	/** the field f over the junction into the decision (JunctionDecision.fieldSal): saliency and distance to the stretch (SDs) per
+	 * grid voxel of its box **/
+	void keepField(final JunctionDecision dc, final MovingBoxLineField< T > f, final List<double[]> stretch)
+	{
+		final MathBox box = f.box;
+		dc.fieldMin = box.boxMin.clone();
+		dc.fieldDims = box.dims.clone();
+		dc.fieldDs = f.downsampling().clone();
+		dc.fieldTubeSD = R_TUBE + TUBE_TOL;
+		final int nx = (int) box.dims[0], ny = (int) box.dims[1], nz = (int) box.dims[2];
+		dc.fieldSal = new float[nx * ny * nz];
+		dc.fieldDist = new float[nx * ny * nz];
+		final long [] v = new long[3];
+		int i = 0;
+		for (int z = 0; z < nz; z++)
+			for (int y = 0; y < ny; y++)
+				for (int x = 0; x < nx; x++, i++)
+				{
+					v[0] = box.boxMin[0] + x;
+					v[1] = box.boxMin[1] + y;
+					v[2] = box.boxMin[2] + z;
+					dc.fieldSal[i] = (float) f.saliencyAtVoxel(v);
+					final double [] p = fields.phys(f, v);
+					double dMin = Double.POSITIVE_INFINITY;
+					for (final double [] q : stretch)
+						dMin = Math.min(dMin, fields.nd(p, q));
+					dc.fieldDist[i] = (float) dMin;
+				}
 	}
 
 	/** the median saliency of the trace over SAL_REF_POINTS points before the entry iT and the entry **/

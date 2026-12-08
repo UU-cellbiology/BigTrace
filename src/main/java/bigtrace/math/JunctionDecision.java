@@ -28,6 +28,12 @@ public class JunctionDecision
 	public final List<double[]> stretch = new ArrayList<>();
 	/** arms {x, y, z, dx, dy, dz (outward), distance (SDs), saliency}, most salient first **/
 	public final List<double[]> arms = new ArrayList<>();
+	/** the field over the junction for display (FilamentResolver.bKeepField; null otherwise): its box on the trace's grid (first grid
+	 * voxel, size, downsampling factors: grid voxel g covers input voxels g * ds to g * ds + ds - 1), per grid voxel (x fastest) the
+	 * saliency and the distance to the nearest stretch point in SDs, and the tube's radius R_TUBE + TUBE_TOL in SDs **/
+	public long [] fieldMin, fieldDims, fieldDs;
+	public float [] fieldSal, fieldDist;
+	public double fieldTubeSD;
 	/** the arm the stepper left by, -1: none **/
 	public int stepperArm = -1;
 	/** the joint assignment: E's partner (arm index), -1: E alone **/
