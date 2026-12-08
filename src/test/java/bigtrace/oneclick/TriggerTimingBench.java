@@ -18,7 +18,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * one fires first and where, relative to the event (the trace point nearest to the event point on the own filament) and to the
  * other filaments. signals.csv, one row per trace point: arc length from the click and from the event (SDs), distance to the own
  * filament and to the nearest other filament (PSF SDs, per axis), mu1, A, B, and whether the trigger fired.
- * Usage: TriggerTimingBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] **/
+ * -perclick: the input set again before every probe (as one-click tracing); -tubeness, -onesided: the line measure (MultiFilamentBench).
+ * Usage: TriggerTimingBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-perclick] [-tubeness|-onesided] **/
 public class TriggerTimingBench
 {
 	static final double SD = MultiFilamentCases.SD;
@@ -37,6 +38,9 @@ public class TriggerTimingBench
 				case "-data": datas = Arrays.asList(args[++i].split(",")); break;
 				case "-snr": snrs = Arrays.stream(args[++i].split(",")).mapToDouble(Double::parseDouble).toArray(); break;
 				case "-out": sOut = args[++i]; break;
+				case "-perclick": MultiFilamentBench.bPerClick = true; break;
+				case "-tubeness": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
+				case "-onesided": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -73,6 +77,7 @@ public class TriggerTimingBench
 			core.voxelSize[d] = vox[d];
 		}
 		core.bTrigger = true;
+		core.dTubenessAlpha = MultiFilamentBench.dTubeness;
 		core.init();
 		core.setInput(img);
 		for (int k = 0; k < c.probes.size(); k++)
@@ -81,6 +86,8 @@ public class TriggerTimingBench
 			final MultiFilamentBench.Result r = new MultiFilamentBench.Result();
 			r.c = c;
 			r.p = p;
+			if(MultiFilamentBench.bPerClick)
+				core.setInput(img);
 			final List<double[]> pts = MultiFilamentBench.trace(core, c, p, r);
 			if(pts.size() < 2)
 				continue;

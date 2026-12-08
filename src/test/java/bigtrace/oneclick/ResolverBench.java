@@ -45,6 +45,7 @@ import net.imglib2.type.numeric.real.FloatType;
  * (MASKED: the stepper left the tube) of the first decision, and the MASKED decisions of the trace and how many escaped.
  * -preset: the resolver set by FilamentResolver.setUserPreset (the setting of the plugin), after the options above (it overrides
  * -rtube, -connect, -sato, -alone, -masksd, -sepext, -eback/-ebackhead; their columns are written as with those options given)
+ * -tube: tube.csv and shell.csv, the first decision's tube against the junction and the arms it could find (see bTube).
  * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] [-sato alpha] [-alone n] [-masksd r] **/
 public class ResolverBench
 {
@@ -77,6 +78,8 @@ public class ResolverBench
 				case "-eback": dEBack = Double.parseDouble(args[++i]); break;
 				case "-ebackhead": dEBack = Double.parseDouble(args[++i]); bEBackHead = true; break;
 				case "-preset": bPreset = true; break;
+				case "-tube": bTube = true; break;
+				case "-ebackb": bEBackB = true; break;
 				case "-tubeness": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
 				case "-onesided": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
 				default: System.out.println("unknown option " + args[i]); return;
@@ -87,6 +90,14 @@ public class ResolverBench
 		try (PrintWriter w = new PrintWriter(new File(sOut, "decisions.csv"));
 				PrintWriter wa = bArms ? new PrintWriter(new File(sOut, "arms.csv")) : null)
 		{
+			if(bTube)
+			{
+				wt = new PrintWriter(new File(sOut, "tube.csv"));
+				wt.println(KEYCOLS + ",outcome,kind,why,final_cat,r_tube,p0_rel_sd,pS_rel_sd,p0_off_sd,pS_off_sd,ev_axis_sd,stretch_sd,n_arms,"
+						+ "n_exp_own,n_exp_other,n_exp_back,n_exp_near,n_hit_own,n_hit_other,n_unmatched");
+				ws = new PrintWriter(new File(sOut, "shell.csv"));
+				ws.println(KEYCOLS + ",kind,why,final_cat,xing,cat,near_trace,inside_image,angle_deg,rel_sd,arm,arm_dist_sd,arm_sal_rel,arm_angle_deg");
+			}
 			if(bJoins)
 			{
 				wj = new PrintWriter(new File(sOut, "joins.csv"));
@@ -116,16 +127,38 @@ public class ResolverBench
 						wa.flush();
 					if(wj != null)
 						wj.flush();
+					if(wt != null)
+					{
+						wt.flush();
+						ws.flush();
+					}
 					System.out.println(MultiFilamentCases.DATA[ds] + " " + c.name());
 				}
 			}
 		}
 		if(wj != null)
 			wj.close();
+		if(wt != null)
+		{
+			wt.close();
+			ws.close();
+		}
 		System.out.printf(Locale.US, "done, %.0f s%n", (System.currentTimeMillis() - tStart) / 1000.0);
 	}
 
 	static boolean bArms = false;
+
+	/** tube.csv and shell.csv (-tube, observe-only): where the first decision's tube lies against the junction and which arms it could
+	 * have found. Per decision: entry and separation point along the own filament relative to the event (SDs, positive beyond it in
+	 * the trace's direction) and their distance to the own filament, the event's distance to the stretch (the tube's axis), the
+	 * stretch's length; the expected arms = the points where a known filament crosses the tube's shell (distance R_TUBE from the
+	 * stretch), labelled as the arms are (own, other, back); "near" those within 2 SDs of the trace before the entry (excluded by the
+	 * arm search); hit = an arm within 1.5 SDs of the crossing. Per crossing (shell.csv): its label, whether near the trace or outside
+	 * the image, the angle between the filament and the shell's outward normal, its position along its filament relative to the
+	 * event's nearest point, and the nearest arm (distance, saliency relative to salRef, its angle to the filament) **/
+	static boolean bTube = false;
+	static PrintWriter wt, ws;
+	static final String KEYCOLS = "family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role";
 
 	/** joins.csv (-joins) **/
 	static boolean bJoins = false;
@@ -148,6 +181,8 @@ public class ResolverBench
 	static boolean bEBackHead = false;
 	/** FilamentResolver.setUserPreset (-preset) **/
 	static boolean bPreset = false;
+	/** -ebackb: FilamentResolver.ENTRY_BACK_B (after the preset) **/
+	static boolean bEBackB = false;
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -173,6 +208,7 @@ public class ResolverBench
 		core.resolver.ENTRY_BACK_HEADING = bEBackHead;
 		if(bPreset)
 			core.resolver.setUserPreset();
+		core.resolver.ENTRY_BACK_B = bEBackB;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{
@@ -273,12 +309,164 @@ public class ResolverBench
 			w.println(sb);
 			if(wj != null)
 				writeJoins(c, p, k, snr, seed, r, core.decisions);
+			if(wt != null && !core.decisions.isEmpty())
+				writeTube(c, p, k, snr, seed, r, pts, core.decisions.get(0), core.resolver.R_TUBE);
 			if(wa != null && !core.decisions.isEmpty())
 				writeArms(wa, whole, c, p, k, snr, seed, r, pts, core.decisions.get(0), core.decisions.size(), sRefOf(c, p, core.decisions.get(0)));
 		}
 		core.release();
 		if(whole != null)
 			whole.release();
+	}
+
+	static double angleDeg(final double [] a, final double [] b, final double [] psf)
+	{
+		double ab = 0, aa = 0, bb = 0;
+		for (int d = 0; d < 3; d++)
+		{
+			final double x = a[d] / psf[d], y = b[d] / psf[d];
+			ab += x * y;
+			aa += x * x;
+			bb += y * y;
+		}
+		return Math.toDegrees(Math.acos(Math.min(1, Math.abs(ab) / Math.sqrt(aa * bb + 1e-300))));
+	}
+
+	/** the nearest point of the list to q (index) by the PSF-scaled distance **/
+	static int nearestIn(final List<double[]> l, final double [] q, final double [] psf)
+	{
+		int ib = -1;
+		double best = Double.MAX_VALUE;
+		for (int j = 0; j < l.size(); j++)
+		{
+			final double d = MultiFilamentCases.nd(l.get(j), q, psf);
+			if(d < best)
+			{
+				best = d;
+				ib = j;
+			}
+		}
+		return ib;
+	}
+
+	/** -tube: see bTube **/
+	static void writeTube(final MCase c, final Probe p, final int k, final double snr, final int seed, final MultiFilamentBench.Result r,
+			final List<double[]> pts, final JunctionDecision dc, final double R)
+	{
+		final double [] psf = c.psf();
+		final String key = String.format(Locale.US, "%s,%s,%.5f,%.5f,%s,%s,%.5f,%d,%d,%d,%s", c.family, c.config, c.p1, c.p2,
+				c.variant == null ? "" : c.variant, MultiFilamentCases.DATA[c.dataset], snr, seed, k, p.fil, p.role);
+		final double [] sRef = sRefOf(c, p, dc);
+		final int ownSide = p.sEvent > p.sClick ? 1 : -1;
+		final String [] cats = new String[dc.arms.size()];
+		for (int j = 0; j < cats.length; j++)
+			cats[j] = cat(c, p, dc.arms.get(j), sRef, ownSide);
+		final String fin;
+		switch (dc.kind)
+		{
+			case KEEP: case ARM: fin = dc.arm >= 0 ? cats[dc.arm] : "none"; break;
+			case MASKED: fin = "masked"; break;
+			case BRIDGE: fin = cat(c, p, dc.bridge, sRef, ownSide); break;
+			default: fin = "stop";
+		}
+		final Curve own = c.fils.get(p.fil).c;
+		final double [] ev = own.p.get(own.indexAt(p.sEvent));
+		final List<double[]> st = dc.stretch;
+		final double [] rel = new double[2], off = new double[2];
+		final double [][] ends = {dc.p0, dc.pS};
+		for (int e = 0; e < 2; e++)
+		{
+			final int j = MultiFilamentCases.nearest(own, ends[e]);
+			rel[e] = (own.s.get(j) - p.sEvent) * ownSide / SD;
+			off[e] = MultiFilamentCases.nd(ends[e], own.p.get(j), psf);
+		}
+		double evAxis = Double.MAX_VALUE, stLen = 0;
+		for (int j = 0; j < st.size(); j++)
+		{
+			evAxis = Math.min(evAxis, MultiFilamentCases.nd(ev, st.get(j), psf));
+			if(j > 0)
+				stLen += MultiFilamentCases.nd(st.get(j), st.get(j - 1), psf);
+		}
+		//the trace before the entry
+		final int iEntry = nearestIn(pts, dc.p0, psf);
+		final List<double[]> before = pts.subList(0, Math.max(1, iEntry + 1));
+		final boolean [] used = new boolean[dc.arms.size()];
+		int nOwn = 0, nOther = 0, nBack = 0, nNear = 0, hOwn = 0, hOther = 0, nx = 0;
+		final StringBuilder sb = new StringBuilder();
+		for (int f = 0; f < c.fils.size(); f++)
+		{
+			final Curve fc = c.fils.get(f).c;
+			double dPrev = Double.NaN;
+			for (int j = 0; j < fc.p.size(); j++)
+			{
+				final double [] q = fc.p.get(j);
+				double d = Double.MAX_VALUE;
+				for (final double [] x : st)
+					d = Math.min(d, MultiFilamentCases.nd(q, x, psf));
+				if(j > 0 && (dPrev - R) * (d - R) <= 0 && dPrev != d)
+				{
+					//the crossing: of the two points the one nearer to the shell
+					final int jx = Math.abs(dPrev - R) < Math.abs(d - R) ? j - 1 : j;
+					final double [] qx = fc.p.get(jx);
+					final String cx = cat(c, p, qx, sRef, ownSide);
+					final int is = nearestIn(st, qx, psf);
+					final double [] nrm = new double[3];
+					for (int a = 0; a < 3; a++)
+						nrm[a] = qx[a] - st.get(is)[a];
+					final double ang = angleDeg(fc.t.get(jx), nrm, psf);
+					final boolean near = MultiFilamentCases.nd(qx, before.get(nearestIn(before, qx, psf)), psf) < 2;
+					boolean inside = true;
+					for (int a = 0; a < 3; a++)
+						inside &= qx[a] >= 0 && qx[a] <= c.extent[a];
+					final int jEv = MultiFilamentCases.nearest(fc, ev);
+					final double relX = (fc.s.get(jx) - fc.s.get(jEv)) / SD;
+					int ia = -1;
+					double da = Double.MAX_VALUE;
+					for (int a = 0; a < dc.arms.size(); a++)
+					{
+						final double dd = MultiFilamentCases.nd(qx, dc.arms.get(a), psf);
+						if(dd < da)
+						{
+							da = dd;
+							ia = a;
+						}
+					}
+					final boolean hit = ia >= 0 && da <= 1.5;
+					if(hit)
+						used[ia] = true;
+					if(near)
+						nNear++;
+					else if(cx.equals("own"))
+					{
+						nOwn++;
+						hOwn += hit ? 1 : 0;
+					}
+					else if(cx.equals("other"))
+					{
+						nOther++;
+						hOther += hit ? 1 : 0;
+					}
+					else
+						nBack++;
+					String armCols = ",-1,,,";
+					if(ia >= 0)
+					{
+						final double [] am = dc.arms.get(ia);
+						armCols = String.format(Locale.US, ",%d,%.2f,%.3f,%.1f", hit ? ia : -1, da, am[7] / dc.salRef,
+								angleDeg(new double [] {am[3], am[4], am[5]}, fc.t.get(jx), psf));
+					}
+					sb.append(key).append(String.format(Locale.US, ",%s,%s,%s,%d,%s,%d,%d,%.1f,%.2f", dc.kind, dc.why, fin, nx++, cx,
+							near ? 1 : 0, inside ? 1 : 0, ang, relX)).append(armCols).append('\n');
+				}
+				dPrev = d;
+			}
+		}
+		int nUn = 0;
+		for (final boolean u : used)
+			nUn += u ? 0 : 1;
+		ws.print(sb);
+		wt.println(key + String.format(Locale.US, ",%s,%s,%s,%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d", r.outcome, dc.kind,
+				dc.why, fin, R, rel[0], rel[1], off[0], off[1], evAxis, stLen, dc.arms.size(), nOwn, nOther, nBack, nNear, hOwn, hOther, nUn));
 	}
 
 	/** the reference arc positions of the filaments for labelling, as in runImage **/

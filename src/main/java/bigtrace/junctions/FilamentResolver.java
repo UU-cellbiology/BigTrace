@@ -82,6 +82,9 @@ public class FilamentResolver < T extends RealType< T > >
 	/** with ENTRY_BACK_SD: only the heading is taken there (the chord over the 2 SDs before that point); the entry, the stretch and the
 	 * trace stay at the trigger point, and points are returned at once **/
 	public boolean ENTRY_BACK_HEADING = false;
+	/** experimental (bench only, default false): with ENTRY_BACK_SD, go back also when the trigger was B alone (not only with mu1 among
+	 * the signals); A and stalls unchanged **/
+	public boolean ENTRY_BACK_B = false;
 
 	//------------------ bridge
 	/** keep the field over the junction in the decision, for display (OCVisDebug; JunctionDecision.fieldSal) **/

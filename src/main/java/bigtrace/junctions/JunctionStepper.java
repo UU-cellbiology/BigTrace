@@ -186,7 +186,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 	int entry(final int iTrig, final String why)
 	{
 		final double back = core.resolver.ENTRY_BACK_SD;
-		if(back <= 0 || !why.contains("mu1"))
+		if(back <= 0 || !(why.contains("mu1") || (core.resolver.ENTRY_BACK_B && why.equals("B"))))
 			return iTrig;
 		final int iMin = core.resolver.ENTRY_BACK_HEADING ? iResume : Math.max(iResume, nEmitted - 1);
 		int iE = iTrig;
