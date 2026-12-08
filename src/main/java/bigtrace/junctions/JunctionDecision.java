@@ -55,6 +55,11 @@ public class JunctionDecision
 	public boolean ambiguous;
 	/** run time, ms **/
 	public double ms;
+	/** profile of the decision (ms): the filament behind the click (first decision of a direction only), the field over the junction
+	 * (fieldVoxels grid voxels), the saliency reference and the arms, the connectivity, the rest (matching, decision, entry alone); and
+	 * in the stepper outside the resolver (following the merged ridge, leaving the junction, applying the decision) **/
+	public double msBehind, msField, msArms, msConnect, msRest, msStep;
+	public long fieldVoxels;
 
 	//------------------ connectivity (FilamentResolver.bConnect)
 

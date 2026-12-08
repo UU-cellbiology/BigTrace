@@ -40,8 +40,8 @@ public class TriggerTimingBench
 				case "-out": sOut = args[++i]; break;
 				case "-perclick": MultiFilamentBench.bPerClick = true; break;
 				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
-				case "-tubeness": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
-				case "-onesided": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
+				case "-saliency": MultiFilamentBench.dTubeness = Double.NaN; MultiFilamentBench.dMu1Pow = 1.0; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = false; break;
+				case "-twosided": bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = false; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}

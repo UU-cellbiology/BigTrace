@@ -161,7 +161,7 @@ public class TraceBoxMath < T extends RealType< T > & NativeType< T > > extends 
 		box.setMin(minV);
 		box.setScale(scale);
 		box.enableCorners();
-		//weights: tubeness (Sato, as the resolver's connectivity), not the saliency
+		//weights: tubeness (one-sided by default, as one-click tracing), not the saliency
 		box.dTubenessAlpha = SteerableLineFilter.TUBENESS_ALPHA;
 
 		final int nThreads =  Runtime.getRuntime().availableProcessors();

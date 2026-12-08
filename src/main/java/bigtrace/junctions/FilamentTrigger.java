@@ -29,9 +29,10 @@ public class FilamentTrigger
 	public double REF_FROM_SD = 4.0;
 	public double REF_TO_SD = 12.0;
 	public double SAL_FRAC = 0.3;
-	/** the weight of a voxel in mu1 is the line measure to this power (1: the measure itself; experimental, a power below 1 widens
-	 * tubeness's profile across a filament towards the saliency's); SAL_FRAC applies to the weight **/
-	public double MU1_POWER = 1.0;
+	/** the weight of a voxel in mu1 is the line measure to this power (1: the measure itself; 0.5, the default from 2026-12-08, widens
+	 * tubeness's profile across a filament to the saliency's; with the saliency use 1, benches -saliency); SAL_FRAC applies to the
+	 * weight **/
+	public double MU1_POWER = 0.5;
 	/** which signals may fire (the detector set; all three by default); the values are computed either way **/
 	public boolean bMu1 = true, bA = true, bB = true;
 

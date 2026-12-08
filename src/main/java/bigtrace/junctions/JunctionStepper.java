@@ -118,6 +118,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 	 * separation point and on until the trace leaves the junction, then applies the resolver's decision (the points to return go to out) **/
 	void junction(final int iTrig, final String why)
 	{
+		final long tJ = System.nanoTime();
 		final boolean bStall = why.equals("stall");
 		final Stop stallReason = core.stopReason;
 		refSep = Double.NaN;
@@ -179,6 +180,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		for (int i = nEmitted; i < tr.size(); i++)
 			out.add(core.field.toInput(tr.grid.get(i)));
 		nEmitted = tr.size();
+		dc.msStep = (System.nanoTime() - tJ) / 1e6 - dc.ms;
 	}
 
 	/** the entry: the trigger point, or with FilamentResolver.ENTRY_BACK_SD and mu1 among the signals that fired, the point that many

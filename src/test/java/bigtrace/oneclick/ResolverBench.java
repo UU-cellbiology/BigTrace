@@ -46,6 +46,7 @@ import net.imglib2.type.numeric.real.FloatType;
  * -preset: the resolver set by FilamentResolver.setUserPreset (the setting of the plugin), after the options above (it overrides
  * -rtube, -connect, -sato, -alone, -masksd, -sepext, -eback/-ebackhead; their columns are written as with those options given)
  * -tube: tube.csv and shell.csv, the first decision's tube against the junction and the arms it could find (see bTube).
+ * -profile: profile.csv, one row per decision with the time of its parts (JunctionDecision.msField etc.).
  * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] [-sato alpha] [-alone n] [-masksd r] **/
 public class ResolverBench
 {
@@ -79,10 +80,12 @@ public class ResolverBench
 				case "-ebackhead": dEBack = Double.parseDouble(args[++i]); bEBackHead = true; break;
 				case "-preset": bPreset = true; break;
 				case "-tube": bTube = true; break;
+				case "-profile": bProfile = true; break;
 				case "-ebackb": bEBackB = true; break;
+				case "-noebackb": bEBackB = false; break;
 				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
-				case "-tubeness": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
-				case "-onesided": MultiFilamentBench.dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
+				case "-saliency": MultiFilamentBench.dTubeness = Double.NaN; MultiFilamentBench.dMu1Pow = 1.0; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = false; break;
+				case "-twosided": bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = false; break;
 				default: System.out.println("unknown option " + args[i]); return;
 			}
 		}
@@ -91,6 +94,12 @@ public class ResolverBench
 		try (PrintWriter w = new PrintWriter(new File(sOut, "decisions.csv"));
 				PrintWriter wa = bArms ? new PrintWriter(new File(sOut, "arms.csv")) : null)
 		{
+			if(bProfile)
+			{
+				wp = new PrintWriter(new File(sOut, "profile.csv"));
+				wp.println(KEYCOLS + ",outcome,trace_ms,trace_sd,n_dec,dec,why,kind,n_arms,arc_trig_sd,stretch_sd,field_vox,ms,ms_behind,ms_field,"
+						+ "ms_arms,ms_connect,ms_rest,ms_step");
+			}
 			if(bTube)
 			{
 				wt = new PrintWriter(new File(sOut, "tube.csv"));
@@ -128,6 +137,8 @@ public class ResolverBench
 						wa.flush();
 					if(wj != null)
 						wj.flush();
+					if(wp != null)
+						wp.flush();
 					if(wt != null)
 					{
 						wt.flush();
@@ -139,6 +150,8 @@ public class ResolverBench
 		}
 		if(wj != null)
 			wj.close();
+		if(wp != null)
+			wp.close();
 		if(wt != null)
 		{
 			wt.close();
@@ -159,6 +172,9 @@ public class ResolverBench
 	 * event's nearest point, and the nearest arm (distance, saliency relative to salRef, its angle to the filament) **/
 	static boolean bTube = false;
 	static PrintWriter wt, ws;
+	/** -profile: profile.csv **/
+	static boolean bProfile = false;
+	static PrintWriter wp;
 	static final String KEYCOLS = "family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role";
 
 	/** joins.csv (-joins) **/
@@ -182,8 +198,8 @@ public class ResolverBench
 	static boolean bEBackHead = false;
 	/** FilamentResolver.setUserPreset (-preset) **/
 	static boolean bPreset = false;
-	/** -ebackb: FilamentResolver.ENTRY_BACK_B (after the preset) **/
-	static boolean bEBackB = false;
+	/** FilamentResolver.ENTRY_BACK_B after the preset (null: as the code, on in the preset only; -ebackb on, -noebackb off) **/
+	static Boolean bEBackB = null;
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
@@ -210,7 +226,8 @@ public class ResolverBench
 		core.resolver.ENTRY_BACK_HEADING = bEBackHead;
 		if(bPreset)
 			core.resolver.setUserPreset();
-		core.resolver.ENTRY_BACK_B = bEBackB;
+		if(bEBackB != null)
+			core.resolver.ENTRY_BACK_B = bEBackB;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{
@@ -311,6 +328,29 @@ public class ResolverBench
 			w.println(sb);
 			if(wj != null)
 				writeJoins(c, p, k, snr, seed, r, core.decisions);
+			if(wp != null)
+			{
+				//trace length in SDs, per axis
+				final double [] psfP = c.psf();
+				double len = 0;
+				for (int i = 1; i < pts.size(); i++)
+				{
+					double q = 0;
+					for (int d = 0; d < 3; d++)
+						q += Math.pow((pts.get(i)[d] - pts.get(i - 1)[d]) / psfP[d], 2);
+					len += Math.sqrt(q);
+				}
+				final String key = String.format(Locale.US, "%s,%s,%.5f,%.5f,%s,%s,%.5f,%d,%d,%d,%s,%s,%.1f,%.2f,%d", c.family, c.config, c.p1,
+						c.p2, c.variant == null ? "" : c.variant, MultiFilamentCases.DATA[c.dataset], snr, seed, k, p.fil, p.role, r.outcome, ms,
+						len, core.decisions.size());
+				for (int j = 0; j < core.decisions.size(); j++)
+				{
+					final JunctionDecision d = core.decisions.get(j);
+					wp.println(key + String.format(Locale.US, ",%d,%s,%s,%d,%.2f,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f", j, d.why, d.kind,
+							d.arms.size(), d.arcTrig / SD, d.stretch.size(), d.fieldVoxels, d.ms, d.msBehind, d.msField, d.msArms, d.msConnect,
+							d.msRest, d.msStep));
+				}
+			}
 			if(wt != null && !core.decisions.isEmpty())
 				writeTube(c, p, k, snr, seed, r, pts, core.decisions.get(0), core.resolver.R_TUBE);
 			if(wa != null && !core.decisions.isEmpty())

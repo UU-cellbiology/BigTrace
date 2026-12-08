@@ -75,15 +75,21 @@ public class ResolverExamples
 				bEBackB = true;
 				continue;
 			}
-			if(args[i].equals("-onesided"))
+			if(args[i].equals("-noebackb"))
 			{
-				MultiFilamentBench.dTubeness = SteerableLineFilter.TUBENESS_ALPHA;
-				SteerableLineFilter.bTubenessOneSided = true;
+				bEBackB = false;
 				continue;
 			}
-			if(args[i].equals("-tubeness"))
+			if(args[i].equals("-saliency"))
 			{
-				MultiFilamentBench.dTubeness = SteerableLineFilter.TUBENESS_ALPHA;
+				MultiFilamentBench.dTubeness = Double.NaN;
+				MultiFilamentBench.dMu1Pow = 1.0;
+				SteerableLineFilter.bTubenessOneSided = false;
+				continue;
+			}
+			if(args[i].equals("-twosided"))
+			{
+				SteerableLineFilter.bTubenessOneSided = false;
 				continue;
 			}
 			if(args[i].equals("-preset"))
@@ -144,8 +150,9 @@ public class ResolverExamples
 
 	/** the tube radius of the resolved trace (SDs) **/
 	static double dRTube = new OneClickCore<FloatType>().resolver.R_TUBE;
-	/** -ebackb: FilamentResolver.ENTRY_BACK_B; -mu1pow p: FilamentTrigger.MU1_POWER (MultiFilamentBench.dMu1Pow) **/
-	static boolean bEBackB = false;
+	/** FilamentResolver.ENTRY_BACK_B after the preset (null: as the code, on in the preset only; -ebackb on, -noebackb off); -mu1pow p: FilamentTrigger.MU1_POWER
+	 * (MultiFilamentBench.dMu1Pow); -saliency, -twosided as MultiFilamentBench **/
+	static Boolean bEBackB = null;
 
 	/** connectivity of the resolved trace (FilamentResolver.CONNECT_FRAC), NaN off **/
 	static double dConnect = Double.NaN;
@@ -236,7 +243,8 @@ public class ResolverExamples
 			core.resolver.ENTRY_BACK_HEADING = bEBackHead;
 			if(bPreset)
 				core.resolver.setUserPreset();
-			core.resolver.ENTRY_BACK_B = bEBackB;
+			if(bEBackB != null)
+				core.resolver.ENTRY_BACK_B = bEBackB;
 			core.trigger.MU1_POWER = MultiFilamentBench.dMu1Pow;
 			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))

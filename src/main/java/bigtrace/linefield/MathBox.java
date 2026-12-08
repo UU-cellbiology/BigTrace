@@ -71,7 +71,8 @@ public class MathBox
 	ArrayImg<FloatType, FloatArray> smoothImg = null;
 
 	/** the weights in salImg: NaN (default) the saliency, otherwise tubeness, the line measure of Sato et al. 1998 with this alpha
-	 * (EigenValVecSymmDecomposition.dTubenessAlpha; semi-auto tracing). One-click tracing uses the saliency. **/
+	 * (one-sided by default, SteerableLineFilter.bTubenessOneSided; EigenValVecSymmDecomposition.dTubenessAlpha). Semi-auto and
+	 * one-click tracing set tubeness (alpha 0.5). **/
 	public double dTubenessAlpha = Double.NaN;
 
 	/** scale (voxels) per axis of the normalised derivatives (setScale) **/

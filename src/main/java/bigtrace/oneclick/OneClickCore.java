@@ -100,9 +100,10 @@ public class OneClickCore < T extends RealType< T > >
 
 	/** trace on a block-averaged (downsampled) grid when sigma is large (see the class description) **/
 	public boolean bDownsample = false;
-	/** the line measure everywhere (the field, the line point test, the resolver's fields): NaN the saliency, otherwise tubeness (Sato
-	 * et al. 1998) with this alpha (SteerableLineFilter.TUBENESS_ALPHA); set before init **/
-	public double dTubenessAlpha = Double.NaN;
+	/** the line measure everywhere (the field, the line point test, the trigger's mu1, the resolver's fields): tubeness with this
+	 * alpha (default SteerableLineFilter.TUBENESS_ALPHA, one-sided, see SteerableLineFilter.bTubenessOneSided; from 2026-12-08), NaN
+	 * the saliency (the tracer before; benches -saliency); set before init **/
+	public double dTubenessAlpha = SteerableLineFilter.TUBENESS_ALPHA;
 
 	/** target kernel size (grid voxels) of the downsampling **/
 	public double dDownsampleSigma = 3.0;

@@ -82,8 +82,8 @@ public class FilamentResolver < T extends RealType< T > >
 	/** with ENTRY_BACK_SD: only the heading is taken there (the chord over the 2 SDs before that point); the entry, the stretch and the
 	 * trace stay at the trigger point, and points are returned at once **/
 	public boolean ENTRY_BACK_HEADING = false;
-	/** experimental (bench only, default false): with ENTRY_BACK_SD, go back also when the trigger was B alone (not only with mu1 among
-	 * the signals); A and stalls unchanged **/
+	/** with ENTRY_BACK_SD, go back also when the trigger was B alone (not only with mu1 among the signals); A and stalls unchanged.
+	 * On in the user preset (from 2026-12-08: with tubeness B often fires before mu1 at kissing pairs) **/
 	public boolean ENTRY_BACK_B = false;
 
 	//------------------ bridge
@@ -104,8 +104,9 @@ public class FilamentResolver < T extends RealType< T > >
 	/** the setting for users, the best on the synthetic set so far (D0, 2026-12-07; ResolverBench -rtube 7.5 -connect 0.2 -sato 0.5
 	 * -alone 2 -masksd 1 -sepext 8 -ebackhead 2.5): a 7.5 SD tube; Sato connectivity (alpha 0.5, above 0.2 of the reference), so no
 	 * bridge; the entry left alone keeps the stepper's way, or with connected arms paired among themselves the stepper runs again
-	 * with their paths masked (1 SD); after a stepper stop the stretch goes on to 8 SDs from the entry; when mu1 fired, the entry
-	 * heading is taken 2.5 SDs back. The other values are the defaults above. **/
+	 * with their paths masked (1 SD); after a stepper stop the stretch goes on to 8 SDs from the entry; when mu1 or B alone fired,
+	 * the entry heading is taken 2.5 SDs back (B alone from 2026-12-08, ResolverBench -ebackb before). The other values are the
+	 * defaults above. **/
 	public void setUserPreset()
 	{
 		R_TUBE = 7.5;
@@ -117,6 +118,7 @@ public class FilamentResolver < T extends RealType< T > >
 		SEP_EXT_SD = 8;
 		ENTRY_BACK_SD = 2.5;
 		ENTRY_BACK_HEADING = true;
+		ENTRY_BACK_B = true;
 	}
 
 	final OneClickCore< T > core;
@@ -164,6 +166,8 @@ public class FilamentResolver < T extends RealType< T > >
 		final JunctionDecision dc = newDecision(pts, arc, iTrig, iT, iS, why, iH);
 		if(behind == null)
 			behind = traceBehind(pts, arc);
+		long tP = System.nanoTime();
+		dc.msBehind = (tP - tS) / 1e6;
 
 		//the junction region: the tube around the stretch and the points of the saliency reference
 		final List<double[]> stretch = new ArrayList<>(pts.subList(iT, iS + 1));
@@ -172,13 +176,21 @@ public class FilamentResolver < T extends RealType< T > >
 		for (final double [] q : stretch)
 			dc.stretch.add(q.clone());
 		final MovingBoxLineField< T > fj = junctionField(pts, stretch, iT);
+		long tN = System.nanoTime();
+		dc.msField = (tN - tP) / 1e6;
+		tP = tN;
 		if(fj == null)
 		{
 			dc.kind = JunctionDecision.Kind.STOP;
+			dc.ms = (System.nanoTime() - tS) / 1e6;
 			return dc;
 		}
+		dc.fieldVoxels = fj.box.dims[0] * fj.box.dims[1] * fj.box.dims[2];
 		dc.salRef = saliencyReference(fj, pts, iT);
 		findArms(dc, fj, pts, stretch);
+		tN = System.nanoTime();
+		dc.msArms = (tN - tP) / 1e6;
+		tP = tN;
 
 		//joint assignment of the entry (first) and the arms
 		final List<double[]> L = new ArrayList<>();
@@ -194,6 +206,9 @@ public class FilamentResolver < T extends RealType< T > >
 				for (int j = i + 1; j < L.size(); j++)
 					m.allowed[i][j] = cn.connected(i, j);
 		}
+		tN = System.nanoTime();
+		dc.msConnect = (tN - tP) / 1e6;
+		tP = tN;
 		if(bKeepField)
 			keepField(dc, fj, stretch, cn);
 		if(!dc.arms.isEmpty())
@@ -209,7 +224,9 @@ public class FilamentResolver < T extends RealType< T > >
 		decide(dc, m, cn);
 		if(cn != null && dc.choice < 0 && dc.kind == JunctionDecision.Kind.STOP && ALONE > 0)
 			entryAlone(dc, m, cn);
-		dc.ms = (System.nanoTime() - tS) / 1e6;
+		tN = System.nanoTime();
+		dc.msRest = (tN - tP) / 1e6;
+		dc.ms = (tN - tS) / 1e6;
 		return dc;
 	}
 

@@ -63,8 +63,8 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
 - In the plugin (2026-12-08): "Resolve junctions (experimental)" in the one-click options (`BigTraceData.bOCJunctions`,
   prefs key `BigTrace.bOCJunctions`, saved settings, macro `btSetOneClickJunctions("true")`; the earlier "Handle junctions"
   flag, never released, now means this), off by default and no longer derived from the stiffness. On, `OneClickTrace` sets
-  `bResolve` and `FilamentResolver.setUserPreset()`: R 7.5, L 8, heading 2.5 SDs back after mu1, Sato connectivity
-  0.2 / alpha 0.5, ALONE 2, mask 1 SD (= ResolverBench -preset; identical to d0/ebackhead_r7.5_l8, checked with
+  `bResolve` and `FilamentResolver.setUserPreset()`: R 7.5, L 8, heading 2.5 SDs back after mu1 or B alone (B from 2026-12-08), Sato connectivity
+  0.2 / alpha 0.5, ALONE 2, mask 1 SD (= ResolverBench -preset; with the saliency identical to d0/ebackhead_r7.5_l8, checked with
   d0/preset_chk.py). Also applies to full auto tracing (it uses `OneClickTrace`). With the one-click debug view on
   (`bOCVisDebugEnabled`), live tracing shows every decision in BVV (`OCVisDebug.showJunction`: entry and heading, stretch,
   arms, join, mask, a message, a 1.5 s pause) and prints it to the console (`OCVisDebug.describeJunction`; headless:
@@ -80,23 +80,34 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
 - Tubeness (from 2026-12-08 the name for the Sato et al. 1998 line measure, alpha 0.5, gammas 1;
   `SteerableLineFilter.TUBENESS_ALPHA`, `satoEigen`): semi-auto tracing uses it instead of the saliency for its weights
   (`TraceBoxMath` sets `MathBox.dTubenessAlpha`, computed in `EigenValVecSymmDecomposition` from the same eigenvalues;
-  directions and corners unchanged). One-click tracing (stepper, start, trigger, arms) still uses the saliency; only the
-  resolver's connectivity uses tubeness. Moving one-click to tubeness is a later, separately measured step (Eugene).
-  Switch (2026-12-08, off by default): `OneClickCore.dTubenessAlpha` (NaN = saliency) makes tubeness the line measure of the whole
-  one-click tracer (box field, line points, trigger mu1 weights, arms, resolver field); benches `-tubeness` (MultiFilamentBench,
-  ResolverBench, ResolverExamples); `analysis/oneclick/d0/tubeness_cmp.py`, figure `d0/tub_fig.py`. Measured (per click, SNR 0/3/6):
+  directions and corners unchanged).
+  **Default from 2026-12-08 (Eugene's decision): one-sided tubeness everywhere** (one-click: field, line points, trigger, arms,
+  resolver field and connectivity; semi-auto weights), with `FilamentTrigger.MU1_POWER` 0.5 and `ENTRY_BACK_B` in the user preset:
+  `OneClickCore.dTubenessAlpha` = 0.5 (NaN = saliency), `SteerableLineFilter.bTubenessOneSided` = true (one global switch, read in
+  `satoEigen`). Benches follow the code's defaults; `-saliency` = the tracer before (saliency, mu1 power 1, two-sided Sato for the connectivity), `-twosided` = Sato as published,
+  `-noebackb` / `-ebackb` (MultiFilamentBench, ResolverBench, TriggerTimingBench, ResolverExamples). The old benches (JunctionBench,
+  ExitSearchBench, ExitChoiceBench, KinkBench, ...) have no `-saliency`: they now run with tubeness, so they no longer reproduce
+  the R1–R7 numbers (measured with the saliency). Checked (`d0/default`): ResolverBench -preset with the new defaults = the
+  candidate run d0/trig/ebfull_os_p05, MultiFilamentBench = d0/tub/off_os, `-saliency -noebackb` = d0/trig/res_ref (contacts and gaps
+  rerun), all identical except times. Semi-auto with one-sided tubeness is not measured (no semi-auto bench).
+  History of the switch (all measured before it became the default): `OneClickCore.dTubenessAlpha` makes tubeness the line
+  measure of the whole one-click tracer; `analysis/oneclick/d0/tubeness_cmp.py`, figure `d0/tub_fig.py`. Measured (per click, SNR 0/3/6):
   tracer alone 0 better / 9 worse (tubeness is 0 at the centre of a 90 deg crossing: the tracer stops), resolver 32 / 34
   (kissing pairs: mu1 fires less, B fires instead without the 2.5 SD heading step-back, the heading follows the drift: 11 turned).
   Thresholds (mu1 0.94 etc.) were tuned on the saliency.
-  One-sided tubeness (`SteerableLineFilter.bTubenessOneSided`, bench `-onesided`; weight 1 for l1 <= 0, no hole at a 90 deg
+  One-sided tubeness (`SteerableLineFilter.bTubenessOneSided`, then bench `-onesided`; weight 1 for l1 <= 0, no hole at a 90 deg
   crossing): tracer alone 5 of the 9 back, resolver as Sato. Trigger and tube (`d0/trig_tube.py`, ResolverBench `-tube`,
   TriggerTimingBench `-perclick -tubeness|-onesided`): tube, arms found and their positions the same for all three measures; with
-  tubeness mu1 fires later at kissing pairs (B first), and B gets no heading step-back. `FilamentResolver.ENTRY_BACK_B` (bench
-  `-ebackb`, default off): kiss straight back to 100 % with tubeness (2026-12-08).
+  tubeness mu1 fires later at kissing pairs (B first), and B gets no heading step-back. `FilamentResolver.ENTRY_BACK_B` (then
+  bench `-ebackb`): kiss straight back to 100 % with tubeness (2026-12-08).
   Full bench (`d0/ebackb_cmp.py`), multi % right: saliency 64.4 (+B 64.1), one-sided 64.3 (+B 64.6), one-sided with
   `FilamentTrigger.MU1_POWER` 0.5 (bench `-mu1pow`; mu1 weight = measure^0.5, matches the saliency's profile across a filament)
   64.4 (+B 64.5); kiss straight 82 -> 93 with the power alone, 100 with +B. Power 0.5 deepens mu1 dips on single curves
-  (`d0/mu1pow_cmp.py`), outcomes unchanged there.
+  (`d0/mu1pow_cmp.py`), outcomes unchanged there. On single curves mu1 fires within 2.2-2.7 SDs of the filament's end in every
+  trace (the ball takes in the tip; saliency too, 100 % except straight in z 50 %), rarely elsewhere (0-20 %, tight curves);
+  each such end costs a resolver decision (about 2 per single trace, ~50 ms each, ~half the tracing time; a stall at the end calls
+  it too). A lower mu1 threshold would not help (ends reach 0.64-0.80, crossings 0.77-0.98). Candidate's losses vs the saliency
+  (23 worse / 27 better) over the image: `d0/cand_fig.py`.
 - `bigtrace.measure.CurveSDEstimate` (2026-12-08): the curve SD per axis from a traced curve. At points along it (not near the
   ends, not where it bends tighter than 3 SDs) the voxels of a thin slab perpendicular to the curve are fitted with background +
   2D Gaussian (LM); the plane covariances are B^T diag(s^2) B, so (sx^2, sy^2, sz^2) by linear least squares ("free", flagged

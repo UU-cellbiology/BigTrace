@@ -111,8 +111,8 @@ public class MultiFilamentBench
 				case "-perclick": bPerClick = true; break;
 				case "-trigger": bTrig = true; break;
 				case "-mu1pow": dMu1Pow = Double.parseDouble(args[++i]); break;
-				case "-tubeness": dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; break;
-				case "-onesided": dTubeness = bigtrace.linefield.SteerableLineFilter.TUBENESS_ALPHA; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = true; break;
+				case "-saliency": dTubeness = Double.NaN; dMu1Pow = 1.0; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = false; break;
+				case "-twosided": bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = false; break;
 				case "-quick": datas = Arrays.asList("A"); snrs = new double [] {0}; break;
 				case "-out": sOut = args[++i]; break;
 				default: System.out.println("unknown option " + args[i]); return;
@@ -167,10 +167,11 @@ public class MultiFilamentBench
 	/** the input set again before every probe (-perclick) **/
 	static boolean bPerClick = false;
 
-	/** -tubeness: the line measure of the tracer (OneClickCore.dTubenessAlpha), NaN the saliency **/
-	static double dTubeness = Double.NaN;
-	/** -mu1pow p: FilamentTrigger.MU1_POWER **/
-	static double dMu1Pow = 1.0;
+	/** the line measure of the tracer (OneClickCore.dTubenessAlpha; default tubeness as in the code), -saliency NaN (with mu1 power 1 and
+	 * two-sided tubeness for the resolver's connectivity: the tracer before 2026-12-08); -twosided: SteerableLineFilter.bTubenessOneSided false **/
+	static double dTubeness = new OneClickCore<FloatType>().dTubenessAlpha;
+	/** -mu1pow p: FilamentTrigger.MU1_POWER (default as in the code) **/
+	static double dMu1Pow = new OneClickCore<FloatType>().trigger.MU1_POWER;
 
 	/** traces every probe of case c in one image **/
 	public static List<Result> runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double spacing, final double snr, final int seed,

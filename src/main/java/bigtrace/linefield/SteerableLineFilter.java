@@ -146,10 +146,13 @@ public class SteerableLineFilter
 	 * preset, semi-auto tracing) **/
 	public static final double TUBENESS_ALPHA = 0.5;
 
-	/** the line measure of Sato et al. 1998 (see sato) from the three eigenvalues w of the hessian, in any order (w is not changed) **/
-	/** experimental (bench only, default false): tubeness without the suppression for l1 <= 0 (the weight is 1 there, so a 90 deg
-	 * crossing has no hole); the alpha part for l1 > 0 unchanged **/
-	public static boolean bTubenessOneSided = false;
+	/** one-sided tubeness (default true from 2026-12-08, one-click and semi-auto tracing): no suppression for l1 <= 0 (the weight is 1
+	 * there, so a 90 deg crossing has no hole); the alpha part for l1 > 0 unchanged. false: Sato et al. 1998 as published (benches
+	 * -twosided) **/
+	public static boolean bTubenessOneSided = true;
+
+	/** the line measure of Sato et al. 1998 (see sato) from the three eigenvalues w of the hessian, in any order (w is not changed);
+	 * one-sided when bTubenessOneSided **/
 
 	public static double satoEigen(final double [] w, final double alpha, final double g12, final double g23)
 	{
