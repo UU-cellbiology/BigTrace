@@ -334,12 +334,9 @@ public class BigTraceData < T extends RealType< T > & NativeType< T > >
 	 * look a bit ahead in a wider cone and continue with reset momentum **/
 	public boolean bOCKinkRecovery;
 	
-	/** one-click junction (crossing) handling **/
-	public boolean bOCJunctions;
-
 	/** one-click tracing resolves junctions with other filaments (experimental; OneClickCore.bResolve with
-	 * FilamentResolver.setUserPreset). Not the same as bOCJunctions, which is not used by one-click tracing at the moment **/
-	public boolean bOCResolveJunctions;
+	 * FilamentResolver.setUserPreset) **/
+	public boolean bOCJunctions;
 	
 	/** use collision mask with existing ROIs during one-click **/
 	public boolean bOneClickUseMask = Prefs.get( "BigTrace.bOneClickUseMask", false );
@@ -392,8 +389,7 @@ public class BigTraceData < T extends RealType< T > & NativeType< T > >
 		dOCStiffness = Prefs.get("BigTrace.dOCStiffness", 0.0);
 		bOCKinkRecovery = Prefs.get("BigTrace.bOCKinkRecovery", false);
 		dOCGapBridgeSigma = Math.min(dOCGapBridgeMaxSigma, Math.max(0.0, Prefs.get("BigTrace.dOCGapBridgeSigma", 0.0)));
-		bOCJunctions = Prefs.get("BigTrace.bOCJunctions", dOCStiffness > 0);
-		bOCResolveJunctions = Prefs.get("BigTrace.bOCResolveJunctions", false);
+		bOCJunctions = Prefs.get("BigTrace.bOCJunctions", false);
 
 		
 		//undefined group properties

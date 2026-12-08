@@ -44,7 +44,7 @@ public class BigTraceMacro < T extends RealType< T > & NativeType< T > >
 	{
 		bt = bt_;
 		
-		extensions = new ExtensionDescriptor[27];
+		extensions = new ExtensionDescriptor[26];
 		extensions[0] = ExtensionDescriptor.newDescriptor("btLoadROIs", bt, MacroExtension.ARG_STRING, MacroExtension.ARG_STRING);
 		extensions[1] = ExtensionDescriptor.newDescriptor("btSaveROIs", bt, MacroExtension.ARG_STRING, MacroExtension.ARG_STRING + MacroExtension.ARG_OPTIONAL);
 		extensions[2] = ExtensionDescriptor.newDescriptor("btStraighten", bt, MacroExtension.ARG_NUMBER, MacroExtension.ARG_STRING, MacroExtension.ARG_STRING + MacroExtension.ARG_OPTIONAL);
@@ -95,10 +95,9 @@ public class BigTraceMacro < T extends RealType< T > & NativeType< T > >
 																					  MacroExtension.ARG_NUMBER); //max
 		extensions[22] = ExtensionDescriptor.newDescriptor("btSetTracingParams", bt, MacroExtension.ARG_STRING, //downsample for large sigma "true"/"false"
 																				   MacroExtension.ARG_STRING); //trace only clipped volume "true"/"false"
-		extensions[23] = ExtensionDescriptor.newDescriptor("btSetOneClickJunctions", bt, MacroExtension.ARG_STRING); //handle junctions "true"/"false"
+		extensions[23] = ExtensionDescriptor.newDescriptor("btSetOneClickJunctions", bt, MacroExtension.ARG_STRING); //resolve junctions (experimental) "true"/"false"
 		extensions[24] = ExtensionDescriptor.newDescriptor("btSetOneClickGapBridge", bt, MacroExtension.ARG_NUMBER); //max gap in tracing sigmas, 0 = off
 		extensions[25] = ExtensionDescriptor.newDescriptor("btSetOneClickKinkRecovery", bt, MacroExtension.ARG_STRING); //recover at kinks "true"/"false"
-		extensions[26] = ExtensionDescriptor.newDescriptor("btSetOneClickResolveJunctions", bt, MacroExtension.ARG_STRING); //resolve junctions (experimental) "true"/"false"
 		
 	}
 	
@@ -233,14 +232,6 @@ public class BigTraceMacro < T extends RealType< T > & NativeType< T > >
 			enqueue (()-> 
 			{
 				macroSetOneClickGapBridge(((Double)args[0]).doubleValue());
-			});
-		}
-		
-		if (name.equals("btSetOneClickResolveJunctions")) 
-		{
-			enqueue (()-> 
-			{
-				macroSetOneClickResolveJunctions((String)args[0]);
 			});
 		}
 		
@@ -686,7 +677,7 @@ public class BigTraceMacro < T extends RealType< T > & NativeType< T > >
 	/** macro function sets stiffness of one-click tracing
 	 * @param dStiffness
 	 *  stiffness of tracing (use of the path history), clamped to [0..1];
-	 *  0 = original stepping. Junction handling is set separately (btSetOneClickJunctions).
+	 *  0 = original stepping. Junction resolution is set separately (btSetOneClickJunctions).
 	 *  **/
 	public void macroSetOneClickStiffness(final double dStiffness)
 	{
@@ -750,27 +741,6 @@ public class BigTraceMacro < T extends RealType< T > & NativeType< T > >
 	
 	/** macro function switches the resolution of junctions with other filaments in one-click tracing on/off (experimental;
 	 * FilamentResolver.setUserPreset)
-	 * @param sResolve
-	 *  "true" or "false" 
-	 *  **/
-	public void macroSetOneClickResolveJunctions(final String sResolve)
-	{
-		bt.bInputLock = true;
-		bMacroMode = true;
-		
-		bt.btData.bOCResolveJunctions = sResolve.toLowerCase().equals( "true" );
-		Prefs.set("BigTrace.bOCResolveJunctions", bt.btData.bOCResolveJunctions);
-		
-		TaskBT.runOnEDTAndWait(()->
-		{
-			IJ.log( "Setting one-click junction resolution:" );
-			printOneClickParams();
-		});
-		bt.bInputLock = false;
-		bMacroMode = false;
-	}
-	
-	/** macro function switches junction (crossing) handling of one-click tracing on/off
 	 * @param sJunctions
 	 *  "true" or "false" 
 	 *  **/
@@ -784,7 +754,7 @@ public class BigTraceMacro < T extends RealType< T > & NativeType< T > >
 		
 		TaskBT.runOnEDTAndWait(()->
 		{
-			IJ.log( "Setting one-click junction handling:" );
+			IJ.log( "Setting one-click junction resolution:" );
 			printOneClickParams();
 		});
 		bt.bInputLock = false;
@@ -1449,8 +1419,7 @@ public class BigTraceMacro < T extends RealType< T > & NativeType< T > >
 		IJ.log( "   Trace only clipped volume: " + bt.btData.bTraceOnlyClipped );
 		IJ.log( "   Downsample tracing for large sigma: " + bt.btData.bTraceDownsample );
 		IJ.log( "   Stiffness: " + bt.btData.dOCStiffness );
-		IJ.log( "   Handle junctions: " + bt.btData.bOCJunctions );
-		IJ.log( "   Resolve junctions (experimental): " + bt.btData.bOCResolveJunctions );
+		IJ.log( "   Resolve junctions (experimental): " + bt.btData.bOCJunctions );
 		IJ.log( "   Bridge gaps (sigma, 0 = off): " + bt.btData.dOCGapBridgeSigma );
 		IJ.log( "   Recover at kinks: " + bt.btData.bOCKinkRecovery );
 		if(bt.btData.bOCIntensityStop)

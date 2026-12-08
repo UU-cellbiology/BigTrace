@@ -52,11 +52,12 @@ Main code (`src/main/java/bigtrace/math`):
   bridge), ported one to one from JunctionBench + r5lib/r6/r8.py; looks at the image through `MovingBoxLineField.fixed`
   (a field computed once over the region it needs, on the trace's grid and background). Entry offset, kink limit, curvature
   match and the two-filament warning are not built in.
-- In the plugin (2026-12-07): "Resolve junctions (experimental)" in the one-click options (`BigTraceData.bOCResolveJunctions`,
-  prefs, saved settings, macro `btSetOneClickResolveJunctions("true")`), off by default. On, `OneClickTrace` sets `bResolve` and
-  `FilamentResolver.setUserPreset()`: R 7.5, L 8, heading 2.5 SDs back after mu1, Sato connectivity 0.2 / alpha 0.5, ALONE 2,
-  mask 1 SD (= ResolverBench -preset; identical to d0/ebackhead_r7.5_l8, checked with d0/preset_chk.py). Also applies to full
-  auto tracing (it uses `OneClickTrace`). The old `bOCJunctions` ("Handle junctions", on main) is still unused.
+- In the plugin (2026-12-08): "Resolve junctions (experimental)" in the one-click options (`BigTraceData.bOCJunctions`,
+  prefs key `BigTrace.bOCJunctions`, saved settings, macro `btSetOneClickJunctions("true")`; the earlier "Handle junctions"
+  flag, never released, now means this), off by default and no longer derived from the stiffness. On, `OneClickTrace` sets
+  `bResolve` and `FilamentResolver.setUserPreset()`: R 7.5, L 8, heading 2.5 SDs back after mu1, Sato connectivity
+  0.2 / alpha 0.5, ALONE 2, mask 1 SD (= ResolverBench -preset; identical to d0/ebackhead_r7.5_l8, checked with
+  d0/preset_chk.py). Also applies to full auto tracing (it uses `OneClickTrace`).
 - `MathBox` / `LineField` / `MovingBoxLineField`: the input smoothed with the tracing sigma (`enableSmoothed`, `smoothedAt`)
   and the background estimate (`background`, the mode).
 
