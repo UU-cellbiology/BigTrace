@@ -30,10 +30,13 @@ public class JunctionDecision
 	public final List<double[]> arms = new ArrayList<>();
 	/** the field over the junction for display (FilamentResolver.bKeepField; null otherwise): its box on the trace's grid (first grid
 	 * voxel, size, downsampling factors: grid voxel g covers input voxels g * ds to g * ds + ds - 1), per grid voxel (x fastest) the
-	 * saliency and the distance to the nearest stretch point in SDs, and the tube's radius R_TUBE + TUBE_TOL in SDs **/
+	 * saliency, the connectivity's line measure (Sato or the saliency; the saliency without connectivity) and the distance to the
+	 * nearest stretch point in SDs; the tube's radius R_TUBE + TUBE_TOL in SDs; the measure's reference (salRef for the saliency),
+	 * its name, and the connectivity's threshold as a fraction of the reference (CONNECT_FRAC; NaN without connectivity) **/
 	public long [] fieldMin, fieldDims, fieldDs;
-	public float [] fieldSal, fieldDist;
-	public double fieldTubeSD;
+	public float [] fieldSal, fieldMeasure, fieldDist;
+	public double fieldTubeSD, fieldMeasureRef, fieldConnectFrac = Double.NaN;
+	public String fieldMeasureName;
 	/** the arm the stepper left by, -1: none **/
 	public int stepperArm = -1;
 	/** the joint assignment: E's partner (arm index), -1: E alone **/

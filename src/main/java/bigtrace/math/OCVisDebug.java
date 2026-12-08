@@ -33,10 +33,12 @@ import net.imglib2.view.Views;
  * point (blue line, separation point a blue ring), the arms found on the tube (segments of +-1 SD along their direction: taken green,
  * the stepper's yellow, others grey), the join to the arm taken (magenta) and the masked paths (MASKED, orange points); a message in
  * BVV and a description in the console (describeJunction), then a pause (nJunctionDelayMs).
- * The field the resolver computed over the junction (nJunctionField) is shown as a BVV source, as the semi-auto trace box: its saliency,
- * 255 = 2 x the trace's saliency reference (salRef), over the whole box (JF_BOX) or inside the tube only (JF_TUBE, the voxels within
- * R_TUBE + TUBE_TOL SDs of the stretch, those the connectivity looks at; the arms lie on its surface). The raw data (analysis channel)
- * is hidden while it is shown if the semi-auto trace box hides it (BigTraceData.nTraceBoxView 1).
+ * The field the resolver computed over the junction (nJunctionField) is shown as a BVV source, as the semi-auto trace box: inside the
+ * tube only (JF_TUBE, the voxels within R_TUBE + TUBE_TOL SDs of the stretch; the arms lie on its surface) the line measure the
+ * connectivity thresholds (Sato with the user preset; the saliency without connectivity), 255 = dJFieldMaxRef x its reference (so the
+ * connectivity's threshold CONNECT_FRAC 0.2 is at 26); over the whole box (JF_BOX) the saliency, 255 = dJFieldMaxRef x the trace's
+ * saliency reference (salRef). The raw data (analysis channel) is hidden while it is shown if the semi-auto trace box hides it
+ * (BigTraceData.nTraceBoxView 1).
  * All stays until the next decision or the next trace (clearJunction); the field is also removed when the debug view is switched off.
  * Updates come from the tracing thread, drawing from the render thread: both are synchronized.
  * BVV sources are added/removed on the event dispatch thread. **/
@@ -80,7 +82,7 @@ public class OCVisDebug
 	public static final int JF_OFF = 0, JF_BOX = 1, JF_TUBE = 2;
 	/** which junction field is shown (read when a trace starts) **/
 	public int nJunctionField = JF_TUBE;
-	/** saliency shown as 255 (in units of the trace's saliency reference) **/
+	/** the value shown as 255, in units of the measure's reference (the tube: the connectivity's measure, the box: salRef) **/
 	public double dJFieldMaxRef = 2.0;
 
 	/** junction field source in BVV, null if not shown (changed on the event dispatch thread) **/
@@ -231,13 +233,20 @@ public class OCVisDebug
 			final ArrayImg<UnsignedByteType, ByteArray> img = fieldImage(dc, nJunctionField == JF_TUBE, dJFieldMaxRef);
 			if(img != null)
 			{
+				if(bJunctionConsole)
+					System.out.println(nJunctionField == JF_TUBE
+							? String.format(java.util.Locale.US, "  shown: the tube, %s, 255 = %.1f x its reference%s", dc.fieldMeasureName,
+									dJFieldMaxRef, Double.isNaN(dc.fieldConnectFrac) ? "" : String.format(java.util.Locale.US,
+											", connectivity's threshold %.2f of it = %.0f", dc.fieldConnectFrac, 255 * dc.fieldConnectFrac / dJFieldMaxRef))
+							: String.format(java.util.Locale.US, "  shown: the box, saliency, 255 = %.1f x the trace's saliency", dJFieldMaxRef));
 				//released: the decisions of a trace are kept
 				dc.fieldSal = null;
+				dc.fieldMeasure = null;
 				dc.fieldDist = null;
 				final long [] minVoxel = new long[3];
 				for(int d = 0; d < 3; d++)
 					minVoxel[d] = dc.fieldMin[d] * dc.fieldDs[d];
-				showField(img, minVoxel, nJunctionField == JF_TUBE ? "junction tube" : "junction box");
+				showField(img, minVoxel, nJunctionField == JF_TUBE ? "junction tube, " + dc.fieldMeasureName : "junction box, saliency");
 			}
 			else
 				hideField();
@@ -365,8 +374,9 @@ public class OCVisDebug
 		bJPointsVisible[nIndex] = true;
 	}
 
-	/** the decision's field (JunctionDecision.fieldSal) as an image in input voxels, its first voxel at fieldMin x fieldDs: the saliency,
-	 * 255 = dMaxRef x salRef, over the whole box or (bTube) inside the tube only; null if the decision has none **/
+	/** the decision's field (JunctionDecision.fieldSal) as an image in input voxels, its first voxel at fieldMin x fieldDs: over the
+	 * whole box the saliency, 255 = dMaxRef x salRef; or (bTube) inside the tube only the connectivity's measure (fieldMeasure),
+	 * 255 = dMaxRef x its reference; null if the decision has none **/
 	public static ArrayImg<UnsignedByteType, ByteArray> fieldImage(final JunctionDecision dc, final boolean bTube, final double dMaxRef)
 	{
 		if(dc.fieldSal == null)
@@ -376,7 +386,9 @@ public class OCVisDebug
 			dims[d] = dc.fieldDims[d] * dc.fieldDs[d];
 		final ArrayImg<UnsignedByteType, ByteArray> img = ArrayImgs.unsignedBytes(dims);
 		final byte [] out = img.update(null).getCurrentStorageArray();
-		final double scale = dc.salRef > 0 ? 255.0 / (dMaxRef * dc.salRef) : 0.0;
+		final float [] val = bTube ? dc.fieldMeasure : dc.fieldSal;
+		final double ref = bTube ? dc.fieldMeasureRef : dc.salRef;
+		final double scale = ref > 0 ? 255.0 / (dMaxRef * ref) : 0.0;
 		final int gx = (int) dc.fieldDims[0], gy = (int) dc.fieldDims[1];
 		final int nx = (int) dims[0], ny = (int) dims[1], nz = (int) dims[2];
 		int i = 0;
@@ -387,7 +399,7 @@ public class OCVisDebug
 					final int g = (int) ((z / dc.fieldDs[2] * gy + y / dc.fieldDs[1]) * gx + x / dc.fieldDs[0]);
 					if(bTube && !(dc.fieldDist[g] <= dc.fieldTubeSD))
 						continue;
-					final double v = dc.fieldSal[g] * scale;
+					final double v = val[g] * scale;
 					out[i] = (byte) (v >= 255 ? 255 : v > 0 ? (int) Math.round(v) : 0);
 				}
 		return img;

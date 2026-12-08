@@ -172,8 +172,6 @@ public class FilamentResolver < T extends RealType< T > >
 			return dc;
 		}
 		dc.salRef = saliencyReference(fj, pts, iT);
-		if(bKeepField)
-			keepField(dc, fj, stretch);
 		findArms(dc, fj, pts, stretch);
 
 		//joint assignment of the entry (first) and the arms
@@ -190,6 +188,8 @@ public class FilamentResolver < T extends RealType< T > >
 				for (int j = i + 1; j < L.size(); j++)
 					m.allowed[i][j] = cn.connected(i, j);
 		}
+		if(bKeepField)
+			keepField(dc, fj, stretch, cn);
 		if(!dc.arms.isEmpty())
 		{
 			m.run();
@@ -286,17 +286,21 @@ public class FilamentResolver < T extends RealType< T > >
 		return fields.region(lo, hi, 0);
 	}
 
-	/** the field f over the junction into the decision (JunctionDecision.fieldSal): saliency and distance to the stretch (SDs) per
-	 * grid voxel of its box **/
-	void keepField(final JunctionDecision dc, final MovingBoxLineField< T > f, final List<double[]> stretch)
+	/** the field f over the junction into the decision (JunctionDecision.fieldSal): per grid voxel of its box the saliency, the
+	 * connectivity's line measure (cn's: Sato or the saliency; the saliency without connectivity) and the distance to the stretch (SDs) **/
+	void keepField(final JunctionDecision dc, final MovingBoxLineField< T > f, final List<double[]> stretch, final TubeConnectivity< T > cn)
 	{
 		final MathBox box = f.box;
 		dc.fieldMin = box.boxMin.clone();
 		dc.fieldDims = box.dims.clone();
 		dc.fieldDs = f.downsampling().clone();
 		dc.fieldTubeSD = R_TUBE + TUBE_TOL;
+		dc.fieldMeasureRef = cn != null ? cn.ref : dc.salRef;
+		dc.fieldMeasureName = cn == null || Double.isNaN(cn.satoAlpha) ? "saliency" : String.format(java.util.Locale.US, "Sato (alpha %.2g)", cn.satoAlpha);
+		dc.fieldConnectFrac = cn != null ? CONNECT_FRAC : Double.NaN;
 		final int nx = (int) box.dims[0], ny = (int) box.dims[1], nz = (int) box.dims[2];
 		dc.fieldSal = new float[nx * ny * nz];
+		dc.fieldMeasure = new float[nx * ny * nz];
 		dc.fieldDist = new float[nx * ny * nz];
 		final long [] v = new long[3];
 		int i = 0;
@@ -308,6 +312,7 @@ public class FilamentResolver < T extends RealType< T > >
 					v[1] = box.boxMin[1] + y;
 					v[2] = box.boxMin[2] + z;
 					dc.fieldSal[i] = (float) f.saliencyAtVoxel(v);
+					dc.fieldMeasure[i] = cn != null ? (float) cn.measure(v) : dc.fieldSal[i];
 					final double [] p = fields.phys(f, v);
 					double dMin = Double.POSITIVE_INFINITY;
 					for (final double [] q : stretch)
