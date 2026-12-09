@@ -1,0 +1,389 @@
+package bigtrace.oneclick;
+
+import java.io.File;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import bigtrace.junctions.JunctionDecision;
+import bigtrace.linefield.SteerableLineFilter;
+import ij.IJ;
+import ij.ImagePlus;
+import net.imglib2.RandomAccess;
+import net.imglib2.RandomAccessibleInterval;
+import net.imglib2.img.display.imagej.ImageJFunctions;
+import net.imglib2.type.NativeType;
+import net.imglib2.type.numeric.RealType;
+import net.imglib2.view.IntervalView;
+import net.imglib2.view.Views;
+
+/** Replays one-click traces made in the plugin, headless (real data, D1). With the one-click debug view on, OneClickTrace prints one
+ * line per trace to the console ("One-click trace: v=1; image=...; ..."; OneClickTrace.logTrace); this reads those lines from a text
+ * file (the console output pasted, other lines ignored), opens the image (TIF through ImageJ, axes as BigTraceLoad), sets the tracer
+ * up as the line says and traces again: the start from the click, direction 1, direction 2 (new traces only; continued traces are
+ * skipped). It checks the start, and per direction the number of points, the stop reason and the number of decisions against the line
+ * (MATCH / DIFF), prints every decision (OCVisDebug.describeJunction) with -print, and writes one JSON per trace for figures: the line,
+ * the trace per direction (physical), the decisions (as ResolverExamples) and maximum projections around the trace.
+ * Options change the replay, to compare with the trace as logged: -junctions true|false, -saliency (the tracer before 2026-12-08:
+ * saliency, mu1 power 1, two-sided tubeness for the connectivity), -noebackb.
+ * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-out dir] console.txt
+ * Self test: OneClickReplay -selftest dir: synthetic stacks saved as TIF, traced as OneClickTrace does with its log lines (logLine)
+ * in dir/console.txt, then replayed; every trace must MATCH. **/
+public class OneClickReplay
+{
+	static String sImage = null, sOut = null;
+	static Boolean bJunctions = null;
+	static boolean bSaliency = false, bNoEBackB = false, bPrint = false;
+	/** margin of the projections around the trace, in tracing sigmas **/
+	static final double MIP_MARGIN_SD = 12;
+
+	public static void main(final String [] args) throws Exception
+	{
+		String sLog = null;
+		for (int i = 0; i < args.length; i++)
+		{
+			switch(args[i])
+			{
+				case "-image": sImage = args[++i]; break;
+				case "-junctions": bJunctions = Boolean.parseBoolean(args[++i]); break;
+				case "-saliency": bSaliency = true; break;
+				case "-noebackb": bNoEBackB = true; break;
+				case "-print": bPrint = true; break;
+				case "-out": sOut = args[++i]; break;
+				case "-selftest": sLog = selfTest(args[++i]); break;
+				default: sLog = args[i];
+			}
+		}
+		if(sLog == null)
+		{
+			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-out dir] console.txt");
+			return;
+		}
+		if(sOut != null)
+			new File(sOut).mkdirs();
+		final Map<String, RandomAccessibleInterval<?>> images = new HashMap<>();
+		int n = 0, nMatch = 0;
+		for (final String line : Files.readAllLines(new File(sLog).toPath()))
+		{
+			final int k = line.indexOf("One-click trace: ");
+			if(k < 0)
+				continue;
+			final Map<String, String> m = parse(line.substring(k + "One-click trace: ".length()));
+			n++;
+			if(!"true".equals(m.get("new")))
+			{
+				System.out.println("trace " + n + ": a continued trace, skipped");
+				continue;
+			}
+			final String path = sImage != null ? sImage : m.get("image");
+			RandomAccessibleInterval<?> all = images.get(path);
+			if(all == null)
+			{
+				all = openXYZTC(path);
+				images.put(path, all);
+			}
+			if(replay(n, m, all, line.substring(k)))
+				nMatch++;
+		}
+		System.out.printf(Locale.US, "%d traces, %d match the log%n", n, nMatch);
+	}
+
+	/** synthetic stacks as TIF (a crossing in A and a contact in D2, SNR 3), every probe traced as OneClickTrace does (resolver on,
+	 * user preset), the log lines with some other console lines to dir/console.txt; returns its path **/
+	static String selfTest(final String sDir) throws Exception
+	{
+		new File(sDir).mkdirs();
+		final List<String> out = new ArrayList<>();
+		out.add("some other console line");
+		final String [][] pick = {{"A", "crossing", "cross_xy_45"}, {"D2", "contact", "contact_30"}};
+		for (final String [] pk : pick)
+		{
+			final int ds = java.util.Arrays.asList(MultiFilamentCases.DATA).indexOf(pk[0]);
+			MultiFilamentCases.MCase c = null;
+			for (final MultiFilamentCases.MCase cc : MultiFilamentCases.all(ds, java.util.Arrays.asList(pk[1])))
+				if(cc.name().startsWith(pk[2]) && (c == null))
+					c = cc;
+			final net.imglib2.img.array.ArrayImg<net.imglib2.type.numeric.real.FloatType, net.imglib2.img.basictypeaccess.array.FloatArray> img =
+					SyntheticCase.withNoise(c.render(0), 3, 3017);
+			final String tif = new File(sDir, pk[0] + "_" + c.name() + ".tif").getAbsolutePath();
+			final ImagePlus imp = ImageJFunctions.wrapFloat(img, c.name()).duplicate();
+			imp.setDimensions(1, (int) img.dimension(2), 1);
+			IJ.saveAsTiff(imp, tif);
+			final double [] vox = c.voxel(), psf = c.psf();
+			for (final MultiFilamentCases.Probe p : c.probes)
+			{
+				final OneClickCore<net.imglib2.type.numeric.real.FloatType> core = new OneClickCore<>();
+				for (int d = 0; d < 3; d++)
+				{
+					core.sigma[d] = psf[d] / vox[d];
+					core.voxelSize[d] = vox[d];
+				}
+				core.bResolve = true;
+				core.resolver.setUserPreset();
+				core.init();
+				final IntervalView<net.imglib2.type.numeric.real.FloatType> input = Views.interval(img, img);
+				core.setInput(input);
+				core.clearTrace();
+				final SyntheticCase.Curve f = c.fils.get(p.fil).c;
+				final double [] q0 = f.p.get(f.indexAt(p.sClick));
+				final double [] click = {q0[0] / vox[0] + 0.3, q0[1] / vox[1] - 0.4, q0[2] / vox[2] + 0.2};
+				final double [] dir = new double[3];
+				final double [] start = core.findStart(click, dir);
+				final long [] iv = {input.min(0), input.min(1), input.min(2), input.max(0), input.max(1), input.max(2)};
+				if(start == null)
+				{
+					out.add(OneClickTrace.logLine(core, tif, 0, 0, iv, false, true, click, null, null, null, null));
+					continue;
+				}
+				final String [][] res = new String[2][];
+				for (int k = 0; k < 2; k++)
+				{
+					final double [] dk = dir.clone();
+					if(k == 1)
+						for (int d = 0; d < 3; d++)
+							dk[d] = -dk[d];
+					core.begin(start, dk);
+					int np = 0;
+					while (core.step() != null)
+						np++;
+					res[k] = new String [] {Integer.toString(np), String.valueOf(core.stopReason), Integer.toString(core.decisions.size())};
+				}
+				out.add("[INFO] " + OneClickTrace.logLine(core, tif, 0, 0, iv, false, true, click, start, dir, res[0], res[1]));
+				out.add("One-click junction, direction 1, junction 1: (other console output)");
+				core.release();
+			}
+		}
+		final File f = new File(sDir, "console.txt");
+		Files.write(f.toPath(), out);
+		return f.getPath();
+	}
+
+	/** "key=value; key=value" **/
+	static Map<String, String> parse(final String s)
+	{
+		final Map<String, String> m = new LinkedHashMap<>();
+		for (final String kv : s.split("; "))
+		{
+			final int e = kv.indexOf('=');
+			if(e > 0)
+				m.put(kv.substring(0, e).trim(), kv.substring(e + 1).trim());
+		}
+		return m;
+	}
+
+	static double [] vec(final String s)
+	{
+		final String [] t = s.split(",");
+		final double [] v = new double[t.length];
+		for (int i = 0; i < t.length; i++)
+			v[i] = Double.parseDouble(t[i]);
+		return v;
+	}
+
+	/** the image as BigTraceLoad.initDataSourcesImageJ makes it: XYZTC **/
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	static RandomAccessibleInterval<?> openXYZTC(final String path)
+	{
+		final ImagePlus imp = IJ.openImage(path);
+		if(imp == null)
+			throw new IllegalArgumentException("cannot open " + path);
+		RandomAccessibleInterval all = ImageJFunctions.wrap(imp);
+		final int nCh = imp.getNChannels(), nT = imp.getNFrames();
+		if(nCh == 1)
+			all = Views.addDimension(all, 0, 0);
+		else
+			all = Views.permute(all, 2, 3);
+		if(nT == 1)
+		{
+			all = Views.addDimension(all, 0, 0);
+			if(nCh == 1)
+				all = Views.permute(all, 3, 4);
+		}
+		if(nCh > 1)
+			all = Views.permute(all, 4, 3);
+		return all;
+	}
+
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	static boolean replay(final int n, final Map<String, String> m, final RandomAccessibleInterval<?> all, final String line) throws Exception
+	{
+		final int ch = Integer.parseInt(m.get("ch")), t = Integer.parseInt(m.get("t"));
+		final double [] iv = vec(m.get("interval"));
+		final RandomAccessibleInterval src = Views.hyperSlice(Views.hyperSlice((RandomAccessibleInterval) all, 4, ch), 3, t);
+		final IntervalView input = Views.interval(src, new long [] {(long) iv[0], (long) iv[1], (long) iv[2]},
+				new long [] {(long) iv[3], (long) iv[4], (long) iv[5]});
+		return run(n, m, input, line);
+	}
+
+	static < T extends RealType< T > & NativeType< T > > boolean run(final int n, final Map<String, String> m, final IntervalView<T> input,
+			final String line) throws Exception
+	{
+		final OneClickCore<T> core = new OneClickCore<>();
+		final double [] sigma = vec(m.get("sigma")), vox = vec(m.get("voxel"));
+		for (int d = 0; d < 3; d++)
+		{
+			core.sigma[d] = sigma[d];
+			core.voxelSize[d] = vox[d];
+		}
+		core.dDirectionality = Double.parseDouble(m.get("directionality"));
+		core.dIntensityThreshold = Double.parseDouble(m.get("istop"));
+		final String [] ds = m.get("downsample").split(",");
+		core.bDownsample = Boolean.parseBoolean(ds[0]);
+		core.dDownsampleSigma = Double.parseDouble(ds[1]);
+		core.bResolve = bJunctions != null ? bJunctions : Boolean.parseBoolean(m.get("junctions"));
+		if(core.bResolve)
+			core.resolver.setUserPreset();
+		final String [] tb = m.get("tubeness").split(",");
+		core.dTubenessAlpha = Double.parseDouble(tb[0]);
+		SteerableLineFilter.bTubenessOneSided = tb[1].equals("onesided");
+		core.trigger.MU1_POWER = Double.parseDouble(m.get("mu1pow"));
+		core.resolver.ENTRY_BACK_B = Boolean.parseBoolean(m.get("ebackb"));
+		if(bSaliency)
+		{
+			core.dTubenessAlpha = Double.NaN;
+			SteerableLineFilter.bTubenessOneSided = false;
+			core.trigger.MU1_POWER = 1.0;
+		}
+		if(bNoEBackB)
+			core.resolver.ENTRY_BACK_B = false;
+		final boolean bAsLogged = bJunctions == null && !bSaliency && !bNoEBackB;
+		if("true".equals(m.get("mask")))
+			System.out.println("trace " + n + ": traced with the ROI mask on; replayed without it");
+		core.init();
+		core.setInput(input);
+		core.clearTrace();
+		final double [] click = vec(m.get("click"));
+		final double [] dir = new double[3];
+		final double [] start = core.findStart(click, dir);
+		final StringBuilder rep = new StringBuilder(String.format(Locale.US, "trace %d: click %s", n, m.get("click")));
+		boolean bMatch = true;
+		final List<List<double[]>> P = new ArrayList<>();
+		final List<List<JunctionDecision>> D = new ArrayList<>();
+		final List<String> stops = new ArrayList<>();
+		if(start == null || "none".equals(m.get("start")))
+		{
+			bMatch = start == null && "none".equals(m.get("start"));
+			rep.append(start == null ? ", no start" : ", start found").append(" (log: ").append(m.get("start")).append(")");
+		}
+		else
+		{
+			final double [] s0 = vec(m.get("start"));
+			double ds0 = 0;
+			for (int d = 0; d < 3; d++)
+				ds0 = Math.max(ds0, Math.abs(start[d] - s0[d]));
+			bMatch &= ds0 < 1e-3;
+			rep.append(String.format(Locale.US, ", start %s", ds0 < 1e-3 ? "same" : String.format(Locale.US, "differs by %.3f voxels", ds0)));
+			for (int k = 0; k < 2; k++)
+			{
+				final double [] dk = dir.clone();
+				if(k == 1)
+					for (int d = 0; d < 3; d++)
+						dk[d] = -dk[d];
+				core.begin(start, dk);
+				final List<double[]> pts = new ArrayList<>();
+				pts.add(phys(start, vox));
+				double [] q;
+				while ((q = core.step()) != null)
+					pts.add(phys(q, vox));
+				P.add(pts);
+				D.add(new ArrayList<>(core.decisions));
+				stops.add(String.valueOf(core.stopReason));
+				final String got = (pts.size() - 1) + "," + core.stopReason + "," + core.decisions.size();
+				final String logged = m.get("dir" + (k + 1));
+				final boolean bSame = got.equals(logged);
+				bMatch &= bSame;
+				rep.append(String.format(Locale.US, "; direction %d: %d points, %s, %d decisions%s", k + 1, pts.size() - 1, core.stopReason,
+						core.decisions.size(), bSame ? "" : " (log: " + logged + ")"));
+				if(bPrint)
+					for (int j = 0; j < core.decisions.size(); j++)
+						System.out.println(OCVisDebug.describeJunction(core.decisions.get(j), "direction " + (k + 1) + ", junction " + (j + 1),
+								core.voxelSize, core.sigma[0] * core.voxelSize[0]));
+			}
+		}
+		System.out.println((bAsLogged ? (bMatch ? "MATCH " : "DIFF  ") : "") + rep);
+		if(sOut != null)
+			write(new File(sOut, String.format(Locale.US, "trace%03d.json", n)), line, input, vox, sigma, start, P, D, stops, bAsLogged && bMatch);
+		core.release();
+		return bMatch;
+	}
+
+	static double [] phys(final double [] v, final double [] vox)
+	{
+		return new double [] {v[0] * vox[0], v[1] * vox[1], v[2] * vox[2]};
+	}
+
+	static < T extends RealType< T > > void write(final File file, final String line, final IntervalView<T> input, final double [] vox,
+			final double [] sigma, final double [] start, final List<List<double[]>> P, final List<List<JunctionDecision>> D,
+			final List<String> stops, final boolean bMatch) throws Exception
+	{
+		final StringBuilder sb = new StringBuilder("{");
+		sb.append("\"log\":\"").append(line.replace("\\", "\\\\").replace("\"", "\\\"")).append("\",");
+		sb.append("\"match\":").append(bMatch).append(",\"vox\":").append(ResolverExamples.arr(vox)).append(",\"sigma\":")
+			.append(ResolverExamples.arr(sigma)).append(",\"start\":").append(start == null ? "null" : ResolverExamples.arr(phys(start, vox)));
+		sb.append(",\"dirs\":[");
+		for (int k = 0; k < P.size(); k++)
+		{
+			sb.append(k > 0 ? "," : "").append("{\"stop\":\"").append(stops.get(k)).append("\",\"p\":").append(ResolverExamples.pts(P.get(k), 1))
+				.append(",\"dec\":[");
+			for (int j = 0; j < D.get(k).size(); j++)
+			{
+				final JunctionDecision dc = D.get(k).get(j);
+				sb.append(j > 0 ? "," : "").append(String.format(Locale.US,
+						"{\"kind\":\"%s\",\"why\":\"%s\",\"p0\":%s,\"t0\":%s,\"pS\":%s,\"stretch\":%s,\"arms\":%s,\"stepper\":%d,\"choice\":%d,"
+								+ "\"arm\":%d,\"target\":%s,\"margin\":%.2f,\"alone\":\"%s\",\"comp\":%s,\"path\":%s,\"mask\":%s,\"ms\":%.1f}",
+						dc.kind, dc.why, ResolverExamples.arr(dc.p0), ResolverExamples.arr(dc.t0), dc.pS == null ? "null" : ResolverExamples.arr(dc.pS),
+						ResolverExamples.pts(dc.stretch, 1), ResolverExamples.pts(dc.arms, 6), dc.stepperArm, dc.choice, dc.arm,
+						dc.target == null ? "null" : ResolverExamples.arr(dc.target), Double.isInfinite(dc.margin) ? -1 : dc.margin, dc.alone,
+						dc.comp == null ? "null" : java.util.Arrays.toString(dc.comp), dc.path == null ? "null" : ResolverExamples.pts(dc.path, 1),
+						dc.mask == null ? "null" : ResolverExamples.pts(dc.mask, 1), dc.ms));
+			}
+			sb.append("]}");
+		}
+		sb.append("]");
+		//maximum projections along z and y around the trace (input voxels)
+		final long [] lo = new long[3], hi = new long[3];
+		for (int d = 0; d < 3; d++)
+		{
+			double a = start == null ? 0 : start[d], b = a;
+			for (final List<double[]> pts : P)
+				for (final double [] p : pts)
+				{
+					a = Math.min(a, p[d] / vox[d]);
+					b = Math.max(b, p[d] / vox[d]);
+				}
+			lo[d] = Math.max(input.min(d), (long) Math.floor(a - MIP_MARGIN_SD * sigma[d]));
+			hi[d] = Math.min(input.max(d), (long) Math.ceil(b + MIP_MARGIN_SD * sigma[d]));
+		}
+		if(start != null)
+		{
+			final int nx = (int) (hi[0] - lo[0] + 1), ny = (int) (hi[1] - lo[1] + 1), nz = (int) (hi[2] - lo[2] + 1);
+			final double [] mz = new double[nx * ny], my = new double[nx * nz];
+			java.util.Arrays.fill(mz, Double.NEGATIVE_INFINITY);
+			java.util.Arrays.fill(my, Double.NEGATIVE_INFINITY);
+			final RandomAccess<T> ra = input.randomAccess();
+			for (long z = lo[2]; z <= hi[2]; z++)
+				for (long y = lo[1]; y <= hi[1]; y++)
+					for (long x = lo[0]; x <= hi[0]; x++)
+					{
+						ra.setPosition(new long [] {x, y, z});
+						final double v = ra.get().getRealDouble();
+						final int ix = (int) (x - lo[0]), iy = (int) (y - lo[1]), iz = (int) (z - lo[2]);
+						mz[iy * nx + ix] = Math.max(mz[iy * nx + ix], v);
+						my[iz * nx + ix] = Math.max(my[iz * nx + ix], v);
+					}
+			sb.append(",\"mipMin\":[").append(lo[0]).append(',').append(lo[1]).append(',').append(lo[2]).append("],\"mipDims\":[").append(nx)
+				.append(',').append(ny).append(',').append(nz).append("],\"mip\":").append(ResolverExamples.arr(mz)).append(",\"mipxz\":")
+				.append(ResolverExamples.arr(my));
+		}
+		sb.append("}");
+		try (PrintWriter w = new PrintWriter(file))
+		{
+			w.println(sb);
+		}
+	}
+}

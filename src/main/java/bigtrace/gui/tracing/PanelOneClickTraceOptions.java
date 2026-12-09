@@ -37,6 +37,8 @@ public class PanelOneClickTraceOptions extends JPanel
 	final JCheckBox cbTraceMask = new JCheckBox("Avoid (mask) existing ROIs");
 	
 	final JCheckBox cbResolveJunctions = new JCheckBox("Resolve junctions (experimental)");
+
+	final JCheckBox cbDebugWaitKey = new JCheckBox("Debug view: wait for A at each junction");
 	
 	boolean bShowMaskOption = true;
 	
@@ -64,6 +66,9 @@ public class PanelOneClickTraceOptions extends JPanel
 		cbResolveJunctions.setSelected( bt.btData.bOCJunctions );
 		cbResolveJunctions.setToolTipText( "<html>At crossings and contacts with other filaments, decide which way the own filament goes,<br>"
 				+ "or stop there if it cannot be decided (\"unresolved junction\")</html>" );
+		cbDebugWaitKey.setSelected( bt.ocVisDebug != null ? bt.ocVisDebug.bJunctionWaitKey : Prefs.get("BigTrace.bOCDebugWaitKey", false) );
+		cbDebugWaitKey.setToolTipText( "<html>With the one-click debug view on (key Q) and junctions resolved, every decision is shown<br>"
+				+ "and tracing waits until A is pressed (instead of a 1.5 s pause)</html>" );
 		
 		
 		gbc.gridx = 0;		
@@ -109,6 +114,9 @@ public class PanelOneClickTraceOptions extends JPanel
 		gbc.gridy++;
 		gbc.gridwidth = 3;
 		this.add(cbResolveJunctions,gbc);
+		gbc.gridx = 0;
+		gbc.gridy++;
+		this.add(cbDebugWaitKey,gbc);
 		gbc.gridwidth = 1;
 		
 		if(bShowMaskOption)
@@ -165,6 +173,10 @@ public class PanelOneClickTraceOptions extends JPanel
 		
 		bt.btData.bOCJunctions = cbResolveJunctions.isSelected();
 		Prefs.set("BigTrace.bOCJunctions", bt.btData.bOCJunctions);
+
+		Prefs.set("BigTrace.bOCDebugWaitKey", cbDebugWaitKey.isSelected());
+		if(bt.ocVisDebug != null)
+			bt.ocVisDebug.bJunctionWaitKey = cbDebugWaitKey.isSelected();
 		
 		if(bShowMaskOption)
 		{

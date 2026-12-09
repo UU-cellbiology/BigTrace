@@ -76,6 +76,13 @@ public class OCVisDebug
 	public float fLineThickness = 3.0f;
 	/** pause when a junction decision is shown (ms); 0 = no pause **/
 	public int nJunctionDelayMs = 1500;
+	/** instead of the pause, wait at every junction decision until the user presses the continue key ("A", BigTraceActions;
+	 * continueJunction), the debug view is turned off or the trace is cancelled (prefs BigTrace.bOCDebugWaitKey) **/
+	public boolean bJunctionWaitKey = ij.Prefs.get("BigTrace.bOCDebugWaitKey", false);
+	/** the tracing thread waits at a junction (bJunctionWaitKey) **/
+	private volatile boolean bWaitingKey = false;
+	private boolean bContinueKey = false;
+	private final Object keyLock = new Object();
 	/** zoom in on the junction (stretch and arms) when a decision is shown **/
 	public boolean bJunctionZoom = true;
 	/** print every decision to the console **/
@@ -154,7 +161,7 @@ public class OCVisDebug
 
 	/**
 	 * One decision of the junction resolver: shown in BVV with its field (see the class description), a message in BVV, a description
-	 * in the console (bJunctionConsole), then a pause (nJunctionDelayMs).
+	 * in the console (bJunctionConsole), then a pause (nJunctionDelayMs) or, with bJunctionWaitKey, a wait for the continue key.
 	 * @param dc the decision (positions physical)
 	 * @param sLabel which junction, e.g. "direction 1, junction 2"
 	 * @param voxelSize voxel size the physical positions are divided by
@@ -254,7 +261,7 @@ public class OCVisDebug
 			else
 				hideField();
 		}
-		showMessage(sLabel + ": " + summary(dc));
+		showMessage(sLabel + ": " + summary(dc) + (bJunctionWaitKey ? " (press A to continue)" : ""));
 		bt.repaintBVV();
 		if(bJunctionZoom && bt.bvvViewer != null && lo[0] <= hi[0])
 		{
@@ -267,7 +274,49 @@ public class OCVisDebug
 			}
 			bt.bvvViewer.setTransformAnimator(bt.getCenteredViewAnim(new net.imglib2.FinalInterval(min, max), bt.btData.dZoomBoxScreenFraction));
 		}
-		sleep(nJunctionDelayMs);
+		if(bJunctionWaitKey)
+			waitForKey();
+		else
+			sleep(nJunctionDelayMs);
+	}
+
+	/** the continue key (BigTraceActions, "A"): the tracing thread waiting at a junction goes on **/
+	public void continueJunction()
+	{
+		synchronized(keyLock)
+		{
+			bContinueKey = true;
+			keyLock.notifyAll();
+		}
+	}
+
+	/** whether the tracing thread waits at a junction for the continue key **/
+	public boolean isWaitingKey()
+	{
+		return bWaitingKey;
+	}
+
+	/** waits (calling, tracing thread) until continueJunction, the debug view is turned off or the thread is interrupted **/
+	void waitForKey()
+	{
+		synchronized(keyLock)
+		{
+			bContinueKey = false;
+			bWaitingKey = true;
+			try
+			{
+				while(!bContinueKey && bt.bOCVisDebugEnabled)
+					keyLock.wait(200);
+			}
+			catch(InterruptedException e)
+			{
+				Thread.currentThread().interrupt();
+			}
+			finally
+			{
+				bWaitingKey = false;
+			}
+		}
 	}
 
 	/** the decision in one line, for the BVV message **/

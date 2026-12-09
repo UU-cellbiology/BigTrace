@@ -74,6 +74,7 @@ public class BigTraceActions < T extends RealType< T > & NativeType< T > >
 		actions.runnableAction(() -> actionToggleRender(),			"toggle render mode", "O" );
 		actions.runnableAction(() -> actionSelectRoi(),	            "select ROI", "E" );
 		actions.runnableAction(() -> actionToggleOCDebug(),	        "Toggle one click debug mode", "Q" );
+		actions.runnableAction(() -> actionContinueOCDebug(),	    "Continue one click debug junction", "A" );
 		actions.runnableAction(() -> alignToPlane( AlignPlaneBT.XY ), ALIGN_XY_PLANE, ALIGN_XY_PLANE_KEYS );
 		actions.runnableAction(() -> alignToPlane( AlignPlaneBT.ZY ), ALIGN_ZY_PLANE, ALIGN_ZY_PLANE_KEYS );
 		actions.runnableAction(() -> alignToPlane( AlignPlaneBT.XZ ), ALIGN_XZ_PLANE, ALIGN_XZ_PLANE_KEYS );
@@ -511,8 +512,18 @@ public class BigTraceActions < T extends RealType< T > & NativeType< T > >
 		{
 			bt.bvvViewer.showMessage("One Click debug view OFF");
 			if(bt.ocVisDebug != null)
+			{
+				bt.ocVisDebug.continueJunction();
 				bt.ocVisDebug.clearJunction();
+			}
 		}
+	}
+
+	/** one click debug view waiting at a junction (OCVisDebug.bJunctionWaitKey): go on **/
+	public void actionContinueOCDebug()
+	{
+		if(bt.ocVisDebug != null)
+			bt.ocVisDebug.continueJunction();
 	}
 	
 	/** selects ROI upon user click **/

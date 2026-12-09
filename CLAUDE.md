@@ -75,6 +75,16 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   the raw data restored at the end of the trace). The field is computed in full over the box around the
   stretch (R + 1 SDs); arms are read on the tube's shell only, the connectivity (Sato) on all voxels inside the tube.
   The older debug displays (step cones, gap bridge, branch-first plan, junction map) were removed 2026-12-08.
+  Wait for a key (2026-12-09): "Debug view: wait for A at each junction" in the one-click options (`OCVisDebug.bJunctionWaitKey`,
+  prefs `BigTrace.bOCDebugWaitKey`): instead of the 1.5 s pause the tracing thread waits until A is pressed (BigTraceActions
+  "Continue one click debug junction"), the debug view is turned off (Q) or the trace is cancelled.
+  Trace log (2026-12-09): with the debug view on, every interactive one-click trace prints one line to the console,
+  "One-click trace: v=1; image=...; ch; t; interval; voxel; sigma; directionality; istop; downsample; junctions; mask; tubeness;
+  mu1pow; ebackb; new; click; start; startdir; dir1=points,stop,decisions; dir2=..." (`OneClickTrace.logLine`). The test class
+  `OneClickReplay` reads pasted console output, opens the TIF (axes as `BigTraceLoad`), replays each new trace headless and reports
+  MATCH/DIFF per trace (start, points, stop, decisions per direction); `-print` describes every decision, `-out dir` writes a JSON per
+  trace (trace, decisions, projections around it); `-junctions false`, `-saliency`, `-noebackb` replay with other settings.
+  `-selftest dir`: synthetic TIFs traced and replayed, 7 of 7 MATCH. Continued traces and the ROI mask are not replayed.
 - `MathBox` / `LineField` / `MovingBoxLineField`: the input smoothed with the tracing sigma (`enableSmoothed`, `smoothedAt`)
   and the background estimate (`background`, the mode).
 - Tubeness (from 2026-12-08 the name for the Sato et al. 1998 line measure, alpha 0.5, gammas 1;
@@ -129,6 +139,7 @@ Test benches (`src/test/java/bigtrace/oneclick`), headless:
 | `ParallelBrightnessBench` | brightness of parallel-pair traces against a single filament | R7 |
 | `KinkBench` | how sharply traces turn per step and over windows | follow-up |
 | `CurveSDBench` | `CurveSDEstimate` on the single curves, true and traced paths, from a start factor x the PSF | follow-up |
+| `OneClickReplay` | replays one-click traces from the plugin's console log on the real TIF (D1) | D1 |
 | `ResolverBench` | the tracer with `bResolve` on every probe: first junction's decision (arms labelled), whole-trace outcome; `analysis/oneclick/d0/compare.py` compares with r8.py | D0 |
 
 Build and run (verified on this machine 2026-11-30; the pom's release 1.8 needs the Java 8 JDK, the default JDK 21 refuses it):

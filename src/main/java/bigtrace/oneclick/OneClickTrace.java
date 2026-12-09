@@ -134,6 +134,7 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 			showBox();
 			if(start == null)
 			{
+				logTrace(null, null, null);
 				if(bUseMask)
 				{
 					markStartArea();
@@ -154,8 +155,10 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 				}
 			}
 			//one direction
+			startDir0 = startDir.clone();
 			core.begin(start, startDir);
 			nTotPoints = traceOneDirection(true, 0, start);
+			dir1 = new String [] {Integer.toString(nTotPoints), String.valueOf(core.stopReason), Integer.toString(core.decisions.size())};
 			if(nTotPoints < 0)
 			{
 				setProgressState("Tracing interrupted by user.");
@@ -204,8 +207,12 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 			}
 			nTotPoints = pts.size();
 		}
+		final int nBefore = nTotPoints;
 		core.begin(start, startDir);
 		nTotPoints = traceOneDirection(false, nTotPoints, start);
+		if(nTotPoints >= 0)
+			logTrace(start, bNewTrace ? startDir0 : startDir, new String [] {Integer.toString(nTotPoints - nBefore),
+					String.valueOf(core.stopReason), Integer.toString(core.decisions.size())});
 		//could not find anything
 		if(nTotPoints == 0 && bNewTrace)
 		{
@@ -223,6 +230,72 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 			setProgress(100);
 			setProgressState("trace with " + Integer.toString(nTotPoints) + " points, stopped: " + stopMessage(core.stopReason) + ".");
 		}
+	}
+
+	/** for the trace log (logTrace): the start direction and the first direction's points, stop and decisions **/
+	private double [] startDir0 = null;
+	private String [] dir1 = null;
+
+	/** with the one-click debug view on (live tracing only), one line to the console with everything needed to replay the trace
+	 * headless (OneClickReplay, test sources): the image, channel, time point, interval, voxel size, sigma, the settings, the line
+	 * measure, the click, the start found, and per direction the points, stop reason and resolver decisions. start null: no start
+	 * found. Values: vectors comma separated, in voxels of the input; pairs separated by "; ". **/
+	void logTrace(final double [] start, final double [] dir, final String [] dirLast)
+	{
+		if(!bLiveUpdate || !bt.bOCVisDebugEnabled)
+			return;
+		final long [] iv = new long [] {fullInput.min(0), fullInput.min(1), fullInput.min(2), fullInput.max(0), fullInput.max(1), fullInput.max(2)};
+		System.out.println(logLine(core, bt.btData.sFileNameFullImg, bt.btData.nChAnalysis, nTimePoint >= 0 ? nTimePoint : bt.btData.nCurrTimepoint,
+				iv, bUseMask, bNewTrace, startPoint.positionAsDoubleArray(), start, dir, bNewTrace ? dir1 : null, dirLast));
+	}
+
+	/** the trace log line (see logTrace); dirFirst, dirLast: points, stop reason, decisions of direction 1 (null for a continued trace)
+	 * and of the last direction **/
+	public static String logLine(final OneClickCore<?> core, final String sImage, final int nCh, final int nT, final long [] interval,
+			final boolean bMask, final boolean bNew, final double [] click, final double [] start, final double [] dir, final String [] dirFirst,
+			final String [] dirLast)
+	{
+		final java.util.Locale L = java.util.Locale.US;
+		final StringBuilder sb = new StringBuilder("One-click trace: v=1");
+		sb.append("; image=").append(sImage);
+		sb.append("; ch=").append(nCh);
+		sb.append("; t=").append(nT);
+		final double [] iv = new double[6];
+		for(int d = 0; d < 6; d++)
+			iv[d] = interval[d];
+		sb.append("; interval=").append(vec(L, iv));
+		sb.append("; voxel=").append(vec(L, core.voxelSize));
+		sb.append("; sigma=").append(vec(L, core.sigma));
+		sb.append("; directionality=").append(String.format(L, "%.4f", core.dDirectionality));
+		sb.append("; istop=").append(String.format(L, "%.4f", core.dIntensityThreshold));
+		sb.append("; downsample=").append(core.bDownsample).append(',').append(String.format(L, "%.4f", core.dDownsampleSigma));
+		sb.append("; junctions=").append(core.bResolve);
+		sb.append("; mask=").append(bMask);
+		sb.append("; tubeness=").append(String.format(L, "%.4f", core.dTubenessAlpha)).append(',')
+			.append(bigtrace.linefield.SteerableLineFilter.bTubenessOneSided ? "onesided" : "twosided");
+		sb.append("; mu1pow=").append(String.format(L, "%.4f", core.trigger.MU1_POWER));
+		sb.append("; ebackb=").append(core.resolver.ENTRY_BACK_B);
+		sb.append("; new=").append(bNew);
+		sb.append("; click=").append(vec(L, click));
+		if(start == null)
+			sb.append("; start=none");
+		else
+		{
+			sb.append("; start=").append(vec(L, start));
+			sb.append("; startdir=").append(vec(L, dir));
+			if(bNew && dirFirst != null)
+				sb.append("; dir1=").append(String.join(",", dirFirst));
+			sb.append(bNew ? "; dir2=" : "; dir=").append(String.join(",", dirLast));
+		}
+		return sb.toString();
+	}
+
+	static String vec(final java.util.Locale L, final double [] v)
+	{
+		final StringBuilder sb = new StringBuilder();
+		for(int d = 0; d < v.length; d++)
+			sb.append(d > 0 ? "," : "").append(String.format(L, "%.4f", v[d]));
+		return sb.toString();
 	}
 
 	/** the ROI created by the last runTracing() (may have been removed again) **/
