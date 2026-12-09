@@ -1,0 +1,4 @@
+a:A:crossing:cross_xy:45:0:ratio0.5:3:1:3
+b:D2:crossing:cross_xz:30:0::3:1:3
+c:A:contact:contact:15:2::3:2:1
+d:A:crossing:arcs_xy:4:30::3:1:1

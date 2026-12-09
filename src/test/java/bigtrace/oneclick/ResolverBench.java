@@ -47,6 +47,8 @@ import net.imglib2.type.numeric.real.FloatType;
  * -rtube, -connect, -sato, -alone, -masksd, -sepext, -eback/-ebackhead; their columns are written as with those options given)
  * -tube: tube.csv and shell.csv, the first decision's tube against the junction and the arms it could find (see bTube).
  * -profile: profile.csv, one row per decision with the time of its parts (JunctionDecision.msField etc.).
+ * -paths: paths.csv, the first decision's path from the entry to every arm through the tube (FilamentResolver.bArmPaths; needs the
+ * connectivity, e.g. -preset), one row per arm, with the entry, the arm, its label and pair cost; the decisions unchanged.
  * Usage: ResolverBench [-family ...] [-data A,D2] [-snr 0,3] [-out dir] [-arms] [-joins] [-dets set] [-rtube sd] [-perclick] [-connect frac] [-sato alpha] [-alone n] [-masksd r] **/
 public class ResolverBench
 {
@@ -81,6 +83,7 @@ public class ResolverBench
 				case "-preset": bPreset = true; break;
 				case "-tube": bTube = true; break;
 				case "-profile": bProfile = true; break;
+				case "-paths": bPaths = true; break;
 				case "-ebackb": bEBackB = true; break;
 				case "-noebackb": bEBackB = false; break;
 				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
@@ -94,6 +97,12 @@ public class ResolverBench
 		try (PrintWriter w = new PrintWriter(new File(sOut, "decisions.csv"));
 				PrintWriter wa = bArms ? new PrintWriter(new File(sOut, "arms.csv")) : null)
 		{
+			if(bPaths)
+			{
+				wq = new PrintWriter(new File(sOut, "paths.csv"));
+				wq.println(KEYCOLS + ",outcome,kind,why,margin,n_arms,choice,arm_final,stepper_arm,p0x,p0y,p0z,t0x,t0y,t0z,arm,cat,pair_cost,"
+						+ "connected,ax,ay,az,adx,ady,adz,n_path,path");
+			}
 			if(bProfile)
 			{
 				wp = new PrintWriter(new File(sOut, "profile.csv"));
@@ -139,6 +148,8 @@ public class ResolverBench
 						wj.flush();
 					if(wp != null)
 						wp.flush();
+					if(wq != null)
+						wq.flush();
 					if(wt != null)
 					{
 						wt.flush();
@@ -152,6 +163,8 @@ public class ResolverBench
 			wj.close();
 		if(wp != null)
 			wp.close();
+		if(wq != null)
+			wq.close();
 		if(wt != null)
 		{
 			wt.close();
@@ -175,6 +188,9 @@ public class ResolverBench
 	/** -profile: profile.csv **/
 	static boolean bProfile = false;
 	static PrintWriter wp;
+	/** -paths: paths.csv **/
+	static boolean bPaths = false;
+	static PrintWriter wq;
 	static final String KEYCOLS = "family,config,p1,p2,variant,dataset,snr,seed,probe,fil,role";
 
 	/** joins.csv (-joins) **/
@@ -228,6 +244,7 @@ public class ResolverBench
 			core.resolver.setUserPreset();
 		if(bEBackB != null)
 			core.resolver.ENTRY_BACK_B = bEBackB;
+		core.resolver.bArmPaths = bPaths;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
 		{
@@ -289,6 +306,8 @@ public class ResolverBench
 					case BRIDGE: fin = cat(c, p, dc.bridge, sRef, ownSide); break;
 					default: fin = "stop";
 				}
+				if(wq != null && dc.armPaths != null)
+					writePaths(c, p, k, snr, seed, r, dc, cats);
 				sb.append(String.format(Locale.US, ",%.2f,%s,%.2f,%d,%s,%s,%s,%s,%s,%.3f,%d,%.1f,%.5g", dc.arcTrig / SD,
 						dc.why, dc.arcFollow / SD, dc.arms.size(), String.join(" ", cats),
 						dc.stepperArm >= 0 ? cats[dc.stepperArm] : "", choice, fin, dc.kind, dc.margin, dc.trusted ? 1 : 0, dc.ms, dc.salRef));
@@ -359,6 +378,27 @@ public class ResolverBench
 		core.release();
 		if(whole != null)
 			whole.release();
+	}
+
+	/** -paths: one row per arm of the first decision dc (labels cats) **/
+	static void writePaths(final MCase c, final Probe p, final int k, final double snr, final int seed, final MultiFilamentBench.Result r,
+			final JunctionDecision dc, final String [] cats)
+	{
+		final String key = String.format(Locale.US, "%s,%s,%.5f,%.5f,%s,%s,%.5f,%d,%d,%d,%s,%s,%s,%s,%.3f,%d,%d,%d,%d,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f",
+				c.family, c.config, c.p1, c.p2, c.variant == null ? "" : c.variant, MultiFilamentCases.DATA[c.dataset], snr, seed, k, p.fil, p.role,
+				r.outcome, dc.kind, dc.why, dc.margin, dc.arms.size(), dc.choice, dc.arm, dc.stepperArm, dc.p0[0], dc.p0[1], dc.p0[2], dc.t0[0],
+				dc.t0[1], dc.t0[2]);
+		for (int a = 0; a < dc.arms.size(); a++)
+		{
+			final double [] q = dc.arms.get(a);
+			final List<double[]> path = dc.armPaths.get(a);
+			final StringBuilder sp = new StringBuilder();
+			if(path != null)
+				for (final double [] x : path)
+					sp.append(sp.length() == 0 ? "" : ";").append(String.format(Locale.US, "%.3f %.3f %.3f", x[0], x[1], x[2]));
+			wq.println(key + String.format(Locale.US, ",%d,%s,%.3f,%d,%.4f,%.4f,%.4f,%.5f,%.5f,%.5f,%d,%s", a, cats[a], dc.armPairCost[a],
+					path != null ? 1 : 0, q[0], q[1], q[2], q[3], q[4], q[5], path == null ? 0 : path.size(), sp));
+		}
 	}
 
 	static double angleDeg(final double [] a, final double [] b, final double [] psf)

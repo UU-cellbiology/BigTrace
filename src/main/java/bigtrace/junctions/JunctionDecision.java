@@ -59,6 +59,10 @@ public class JunctionDecision
 	 * (fieldVoxels grid voxels), the saliency reference and the arms, the connectivity, the rest (matching, decision, entry alone); and
 	 * in the stepper outside the resolver (following the merged ridge, leaving the junction, applying the decision) **/
 	public double msBehind, msField, msArms, msConnect, msRest, msStep;
+	/** with FilamentResolver.bArmPaths and connectivity: per arm the cheapest path from the entry through the tube (as dc.path; null
+	 * if not connected) and the entry's pair cost with it (deg) **/
+	public List<List<double[]>> armPaths;
+	public double [] armPairCost;
 	public long fieldVoxels;
 
 	//------------------ connectivity (FilamentResolver.bConnect)

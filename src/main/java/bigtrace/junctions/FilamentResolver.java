@@ -65,6 +65,9 @@ public class FilamentResolver < T extends RealType< T > >
 	 * connected to the entry (no arms, or none in the entry's component), else run the stepper again from the entry with the paths
 	 * between the paired arms masked (MASK_SD) until it stops or leaves the tube **/
 	public int ALONE = 0;
+	/** diagnostics (bench only, default false): with connectivity, the path from the entry to every arm into the decision
+	 * (JunctionDecision.armPaths); the decision unchanged **/
+	public boolean bArmPaths = false;
 	public double MASK_SD = 1.5;
 
 	//------------------ separation after a stepper stop
@@ -209,6 +212,16 @@ public class FilamentResolver < T extends RealType< T > >
 		tN = System.nanoTime();
 		dc.msConnect = (tN - tP) / 1e6;
 		tP = tN;
+		if(bArmPaths && cn != null)
+		{
+			dc.armPaths = new ArrayList<>();
+			dc.armPairCost = new double[dc.arms.size()];
+			for (int k = 0; k < dc.arms.size(); k++)
+			{
+				dc.armPairCost[k] = m.cost[0][k + 1];
+				dc.armPaths.add(cn.path(0, k + 1));
+			}
+		}
 		if(bKeepField)
 			keepField(dc, fj, stretch, cn);
 		if(!dc.arms.isEmpty())
