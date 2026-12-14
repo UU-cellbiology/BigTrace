@@ -113,6 +113,9 @@ public class FilamentResolver < T extends RealType< T > >
 	/** with ENTRY_BACK_SD, go back also when the trigger was B alone (not only with mu1 among the signals); A and stalls unchanged.
 	 * On in the user preset (from 2026-12-08: with tubeness B often fires before mu1 at kissing pairs) **/
 	public boolean ENTRY_BACK_B = false;
+	/** with ENTRY_BACK_SD and ENTRY_BACK_HEADING, the heading of a stall is also taken ENTRY_BACK_SD back (default false: at the stall point);
+	 * the step back may cross the points kept from the last decision, not the end of the last join **/
+	public boolean ENTRY_BACK_STALL = false;
 
 	//------------------ bridge
 	/** keep the field over the junction in the decision, for display (OCVisDebug; JunctionDecision.fieldSal) **/

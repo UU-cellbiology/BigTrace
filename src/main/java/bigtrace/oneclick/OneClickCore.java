@@ -131,6 +131,10 @@ public class OneClickCore < T extends RealType< T > >
 	 * than R_TUBE from the stretch (the tube's shell), and the trigger starts again there with the hold-off after a join
 	 * (dTriggerStartJoinSD); off: the points out to R_TUBE + STEPPER_SD + 1 SDs are kept and the hold-off is dTriggerStartSD **/
 	public boolean bKeepToShell = false;
+	/** with FilamentResolver.ENTRY_BACK_HEADING (default false): the entry heading's chord (2 SDs of trace ending at the heading point) never
+	 * starts before the end of the last join, so the heading is measured on traced points, not on a join's path through the tube; the
+	 * heading point moves forward as needed (at most to the trigger) **/
+	public boolean bHeadAfterJoin = false;
 	/** the image border: a stall within this many SDs (PSF, per axis) of the border of the input is a stop at the border (BORDER),
 	 * not a junction, and the trigger is not used there **/
 	public double dBorderSD = 2.0;

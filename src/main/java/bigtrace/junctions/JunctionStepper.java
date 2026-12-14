@@ -26,6 +26,8 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 	int nEmitted = 0;
 	/** the trigger counts from this point of the trace on (the start, or the end of a junction) **/
 	int iResume = 0;
+	/** the end of the last join (arrive), -1: none **/
+	int iJoinEnd = -1;
 	/** the trigger is not used within this many SDs of iResume (OneClickCore.dTriggerStartSD, or dTriggerStartJoinSD after a join) **/
 	double dHoldSD = 3.0;
 	/** the direction ended at a junction **/
@@ -59,6 +61,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		record();
 		nEmitted = 1;
 		iResume = 0;
+		iJoinEnd = -1;
 		dHoldSD = core.dTriggerStartSD;
 		bJunctionStop = false;
 		bStallDone = false;
@@ -217,12 +220,23 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 	int entry(final int iTrig, final String why)
 	{
 		final double back = core.resolver.ENTRY_BACK_SD;
-		if(back <= 0 || !(why.contains("mu1") || (core.resolver.ENTRY_BACK_B && why.equals("B"))))
-			return iTrig;
-		final int iMin = core.resolver.ENTRY_BACK_HEADING ? iResume : Math.max(iResume, nEmitted - 1);
+		final boolean bHead = core.resolver.ENTRY_BACK_HEADING;
 		int iE = iTrig;
-		while (iE > iMin && tr.arc.get(iTrig) - tr.arc.get(iE) < back * sd())
-			iE--;
+		final boolean bStallBack = bHead && core.resolver.ENTRY_BACK_STALL && why.equals("stall");
+		if(back > 0 && (why.contains("mu1") || (core.resolver.ENTRY_BACK_B && why.equals("B")) || bStallBack))
+		{
+			//a stall's heading may go back over the points kept from the last decision (a KEEP's stepper points), not over a join's path
+			final int iMin = bStallBack ? Math.max(0, iJoinEnd) : bHead ? iResume : Math.max(iResume, nEmitted - 1);
+			while (iE > iMin && tr.arc.get(iTrig) - tr.arc.get(iE) < back * sd())
+				iE--;
+		}
+		if(bHead && core.bHeadAfterJoin && iJoinEnd >= 0 && iJoinEnd < iTrig)
+		{
+			//the heading's chord (2 SDs back from iE) starts at or after the join's end
+			final double aMin = tr.arc.get(iJoinEnd) + 2 * sd();
+			while (iE < iTrig && tr.arc.get(iE) < aMin)
+				iE++;
+		}
 		return iE;
 	}
 
@@ -466,6 +480,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		core.observeTrigger();
 		record();
 		iResume = tr.last();
+		iJoinEnd = iResume;
 		dHoldSD = Double.isNaN(core.dTriggerStartJoinSD) ? core.dTriggerStartSD : core.dTriggerStartJoinSD;
 	}
 
