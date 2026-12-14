@@ -241,6 +241,52 @@ public class ResolverBench
 	/** FilamentResolver.ENTRY_BACK_B after the preset (null: as the code, on in the preset only; -ebackb on, -noebackb off) **/
 	static Boolean bEBackB = null;
 
+	/** the options of 2026-12-14 (-salreftrail b, -sepmax sd, -salfrac f, -turnmax deg, -borderjunction b, -holdjoin sd|NaN, -keeptoshell b,
+	 * -headjoin b, -ebackstall b, -maskedstall b): parses the one at args[i] into the fields; returns the index of its value, or -1 if
+	 * args[i] is not one of them (also used by ResolverExamples) **/
+	static int parseDayOption(final String [] args, final int i)
+	{
+		switch (args[i])
+		{
+			case "-salreftrail": bSalRefTrail = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-sepmax": dSepMax = Double.parseDouble(args[i + 1]); return i + 1;
+			case "-salfrac": dSalFrac = Double.parseDouble(args[i + 1]); return i + 1;
+			case "-turnmax": dTurnMax = Double.parseDouble(args[i + 1]); return i + 1;
+			case "-borderjunction": bBorderJunction = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-holdjoin": sHoldJoin = args[i + 1]; return i + 1;
+			case "-keeptoshell": bKeepToShell = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-headjoin": bHeadJoin = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-ebackstall": bEBackStall = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-maskedstall": bMaskedStall = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			default: return -1;
+		}
+	}
+
+	/** the options of 2026-12-14 as given (after -preset) **/
+	static void applyDayOptions(final OneClickCore< ? > core)
+	{
+		if(bSalRefTrail != null)
+			core.resolver.SAL_REF_TRAIL = bSalRefTrail;
+		if(!Double.isNaN(dSepMax))
+			core.resolver.SEP_MAX_SD = dSepMax;
+		if(!Double.isNaN(dSalFrac))
+			core.resolver.SAL_FRAC = dSalFrac;
+		if(!Double.isNaN(dTurnMax))
+			core.resolver.TURN_MAX_DEG = dTurnMax;
+		if(bBorderJunction != null)
+			core.bBorderJunction = bBorderJunction;
+		if(sHoldJoin != null)
+			core.dTriggerStartJoinSD = Double.parseDouble(sHoldJoin);
+		if(bKeepToShell != null)
+			core.bKeepToShell = bKeepToShell;
+		if(bHeadJoin != null)
+			core.bHeadAfterJoin = bHeadJoin;
+		if(bMaskedStall != null)
+			core.bMaskedStall = bMaskedStall;
+		if(bEBackStall != null)
+			core.resolver.ENTRY_BACK_STALL = bEBackStall;
+	}
+
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
 			final PrintWriter wa)
 	{
@@ -274,26 +320,7 @@ public class ResolverBench
 			core.resolver.PATH_TIE_JOINT = true;
 		if(!Double.isNaN(dPathLen))
 			core.resolver.PATH_LEN_DEG = dPathLen;
-		if(bSalRefTrail != null)
-			core.resolver.SAL_REF_TRAIL = bSalRefTrail;
-		if(!Double.isNaN(dSepMax))
-			core.resolver.SEP_MAX_SD = dSepMax;
-		if(!Double.isNaN(dSalFrac))
-			core.resolver.SAL_FRAC = dSalFrac;
-		if(!Double.isNaN(dTurnMax))
-			core.resolver.TURN_MAX_DEG = dTurnMax;
-		if(bBorderJunction != null)
-			core.bBorderJunction = bBorderJunction;
-		if(sHoldJoin != null)
-			core.dTriggerStartJoinSD = Double.parseDouble(sHoldJoin);
-		if(bKeepToShell != null)
-			core.bKeepToShell = bKeepToShell;
-		if(bHeadJoin != null)
-			core.bHeadAfterJoin = bHeadJoin;
-		if(bMaskedStall != null)
-			core.bMaskedStall = bMaskedStall;
-		if(bEBackStall != null)
-			core.resolver.ENTRY_BACK_STALL = bEBackStall;
+		applyDayOptions(core);
 		core.resolver.bArmPaths = bPaths;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))

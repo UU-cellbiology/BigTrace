@@ -34,6 +34,12 @@ public class ResolverExamples
 		String sOut = "examples";
 		for (int i = 0; i < args.length; i++)
 		{
+			final int iDay = ResolverBench.parseDayOption(args, i);
+			if(iDay >= 0)
+			{
+				i = iDay;
+				continue;
+			}
 			if(args[i].equals("-dets"))
 			{
 				sDets = args[++i];
@@ -245,6 +251,8 @@ public class ResolverExamples
 				core.resolver.setUserPreset();
 			if(bEBackB != null)
 				core.resolver.ENTRY_BACK_B = bEBackB;
+			if(mode == 1)
+				ResolverBench.applyDayOptions(core);
 			core.trigger.MU1_POWER = MultiFilamentBench.dMu1Pow;
 			core.bJoinDiag = mode == 1;
 			if(mode == 1 && !sDets.equals("all"))
