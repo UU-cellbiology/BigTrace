@@ -287,6 +287,8 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		sb.append("; keeptoshell=").append(core.bKeepToShell);
 		sb.append("; headjoin=").append(core.bHeadAfterJoin);
 		sb.append("; maskedstall=").append(core.bMaskedStall);
+		sb.append("; sepnext=").append(core.resolver.SEP_NEXT_JUNCTION);
+		sb.append("; sepextend=").append(core.resolver.SEP_EXTEND);
 		sb.append("; ebackstall=").append(core.resolver.ENTRY_BACK_STALL);
 		sb.append("; pathtie=").append(String.format(L, "%.4f", core.resolver.PATH_TIE_DEG)).append(',').append(core.resolver.PATH_TIE_JOINT)
 			.append(',').append(String.format(L, "%.4f", core.resolver.PATH_LEN_DEG));

@@ -102,7 +102,14 @@ public class ResolverBench
 				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
 				case "-saliency": MultiFilamentBench.dTubeness = Double.NaN; MultiFilamentBench.dMu1Pow = 1.0; bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = false; break;
 				case "-twosided": bigtrace.linefield.SteerableLineFilter.bTubenessOneSided = false; break;
-				default: System.out.println("unknown option " + args[i]); return;
+				default:
+					final int iDay = parseDayOption(args, i);
+					if(iDay < 0)
+					{
+						System.out.println("unknown option " + args[i]);
+						return;
+					}
+					i = iDay;
 			}
 		}
 		new File(sOut).mkdirs();
@@ -230,7 +237,8 @@ public class ResolverBench
 	static double dPathLen = Double.NaN;
 	/** options of 2026-12-14, applied after -preset (null / NaN: as set): -salreftrail b, -sepmax sd, -salfrac f, -turnmax deg,
 	 * -borderjunction b, -holdjoin sd|NaN, -keeptoshell b, -headjoin b, -ebackstall b (as OneClickReplay) **/
-	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null;
+	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null, bSepNext = null;
+	static int nSepExtend = -1;
 	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
 	static String sHoldJoin = null;
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
@@ -258,6 +266,8 @@ public class ResolverBench
 			case "-headjoin": bHeadJoin = Boolean.parseBoolean(args[i + 1]); return i + 1;
 			case "-ebackstall": bEBackStall = Boolean.parseBoolean(args[i + 1]); return i + 1;
 			case "-maskedstall": bMaskedStall = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-sepnext": bSepNext = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-sepextend": nSepExtend = Integer.parseInt(args[i + 1]); return i + 1;
 			default: return -1;
 		}
 	}
@@ -285,6 +295,10 @@ public class ResolverBench
 			core.bMaskedStall = bMaskedStall;
 		if(bEBackStall != null)
 			core.resolver.ENTRY_BACK_STALL = bEBackStall;
+		if(bSepNext != null)
+			core.resolver.SEP_NEXT_JUNCTION = bSepNext;
+		if(nSepExtend >= 0)
+			core.resolver.SEP_EXTEND = nSepExtend;
 	}
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,

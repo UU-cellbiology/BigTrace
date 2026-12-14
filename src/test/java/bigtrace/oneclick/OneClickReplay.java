@@ -40,7 +40,7 @@ import net.imglib2.view.Views;
  * (OneClickCore.bJoinDiag); the JSON then has the trigger signals along every followed stretch (sepSig: arc from the trigger in SDs,
  * mu1, A, brightness / its reference at the trigger, x, y, z; sepRow: the separation point) and every tube shell voxel with the arm
  * tests (shell: x, y, z, distance, saliency / salRef, line point, |cos| to the normal, near before; before: those points).
- * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-out dir] console.txt
+ * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt
  * Self test: OneClickReplay -selftest dir: synthetic stacks saved as TIF, traced as OneClickTrace does with its log lines (logLine)
  * in dir/console.txt, then replayed; every trace must MATCH. **/
 public class OneClickReplay
@@ -48,7 +48,8 @@ public class OneClickReplay
 	static String sImage = null, sOut = null;
 	static Boolean bJunctions = null;
 	static boolean bSaliency = false, bNoEBackB = false, bPrint = false, bDiag = false, bPaths = false;
-	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null;
+	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null, bSepNext = null;
+	static int nSepExtend = -1;
 	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
 	static String sHoldJoin = null;
 	static double dPathTie = Double.NaN;
@@ -80,6 +81,8 @@ public class OneClickReplay
 				case "-keeptoshell": bKeepToShell = Boolean.parseBoolean(args[++i]); break;
 				case "-headjoin": bHeadJoin = Boolean.parseBoolean(args[++i]); break;
 				case "-maskedstall": bMaskedStall = Boolean.parseBoolean(args[++i]); break;
+				case "-sepnext": bSepNext = Boolean.parseBoolean(args[++i]); break;
+				case "-sepextend": nSepExtend = Integer.parseInt(args[++i]); break;
 				case "-ebackstall": bEBackStall = Boolean.parseBoolean(args[++i]); break;
 				case "-pathtie": dPathTie = Double.parseDouble(args[++i]); break;
 				case "-pathtiejoint": bPathTieJoint = Boolean.parseBoolean(args[++i]); break;
@@ -91,7 +94,7 @@ public class OneClickReplay
 		}
 		if(sLog == null)
 		{
-			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-out dir] console.txt");
+			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt");
 			return;
 		}
 		if(sOut != null)
@@ -268,6 +271,8 @@ public class OneClickReplay
 		core.bKeepToShell = m.containsKey("keeptoshell") && Boolean.parseBoolean(m.get("keeptoshell"));
 		core.bHeadAfterJoin = m.containsKey("headjoin") && Boolean.parseBoolean(m.get("headjoin"));
 		core.bMaskedStall = m.containsKey("maskedstall") && Boolean.parseBoolean(m.get("maskedstall"));
+		core.resolver.SEP_NEXT_JUNCTION = m.containsKey("sepnext") && Boolean.parseBoolean(m.get("sepnext"));
+		core.resolver.SEP_EXTEND = m.containsKey("sepextend") ? Integer.parseInt(m.get("sepextend")) : 0;
 		core.resolver.ENTRY_BACK_STALL = m.containsKey("ebackstall") && Boolean.parseBoolean(m.get("ebackstall"));
 		final String [] ptl = m.containsKey("pathtie") ? m.get("pathtie").split(",") : new String [] {"0", "false"};
 		core.resolver.PATH_TIE_DEG = Double.parseDouble(ptl[0]);
@@ -299,6 +304,10 @@ public class OneClickReplay
 			core.bHeadAfterJoin = bHeadJoin;
 		if(bMaskedStall != null)
 			core.bMaskedStall = bMaskedStall;
+		if(bSepNext != null)
+			core.resolver.SEP_NEXT_JUNCTION = bSepNext;
+		if(nSepExtend >= 0)
+			core.resolver.SEP_EXTEND = nSepExtend;
 		if(bEBackStall != null)
 			core.resolver.ENTRY_BACK_STALL = bEBackStall;
 		if(!Double.isNaN(dPathTie))
@@ -307,7 +316,7 @@ public class OneClickReplay
 			core.resolver.PATH_TIE_JOINT = bPathTieJoint;
 		if(!Double.isNaN(dPathLen))
 			core.resolver.PATH_LEN_DEG = dPathLen;
-		final boolean bAsLogged = bJunctions == null && !bSaliency && !bNoEBackB && bSalRefTrail == null && Double.isNaN(dSepMax) && Double.isNaN(dSalFrac) && Double.isNaN(dTurnMax) && bBorderJunction == null && sHoldJoin == null && bKeepToShell == null && Double.isNaN(dPathTie) && bPathTieJoint == null && Double.isNaN(dPathLen) && bHeadJoin == null && bEBackStall == null && bMaskedStall == null;
+		final boolean bAsLogged = bJunctions == null && !bSaliency && !bNoEBackB && bSalRefTrail == null && Double.isNaN(dSepMax) && Double.isNaN(dSalFrac) && Double.isNaN(dTurnMax) && bBorderJunction == null && sHoldJoin == null && bKeepToShell == null && Double.isNaN(dPathTie) && bPathTieJoint == null && Double.isNaN(dPathLen) && bHeadJoin == null && bEBackStall == null && bMaskedStall == null && bSepNext == null && nSepExtend < 0;
 		if("true".equals(m.get("mask")))
 			System.out.println("trace " + n + ": traced with the ROI mask on; replayed without it");
 		core.bJoinDiag = bDiag;

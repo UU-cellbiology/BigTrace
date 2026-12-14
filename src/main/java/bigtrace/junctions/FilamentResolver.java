@@ -100,6 +100,16 @@ public class FilamentResolver < T extends RealType< T > >
 	 * point reached, or the start of a quiet run under way, is the separation point); 0: off, the follow goes on until the stepper
 	 * stops (JunctionStepper.followToSeparation) **/
 	public double SEP_MAX_SD = 0;
+	/** the follow to the separation point also ends at the next junction: where mu1 or A fires after SEP_NEXT_GAP_SD SDs of trace in which
+	 * neither did (B alone may be up all the while, as on a merged pair); the separation point is the start of the quiet run under way,
+	 * else the point before (JunctionStepper.followToSeparation); false: off **/
+	public boolean SEP_NEXT_JUNCTION = false;
+	public double SEP_NEXT_GAP_SD = 2;
+	/** when the follow was ended by SEP_MAX_SD and the decision's margin is below SEP_EXTEND_DEG (the arms do not tell the filaments
+	 * apart, as inside a long merged stretch), the follow goes on another SEP_MAX_SD SDs and the junction is decided again, at most this
+	 * many times; 0: off **/
+	public int SEP_EXTEND = 0;
+	public double SEP_EXTEND_DEG = 10;
 
 	//------------------ entry
 	/** when mu1 is among the signals that fired (the orientation field is distorted there), the entry is taken this many SDs of trace

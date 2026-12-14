@@ -138,7 +138,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 			iS = tr.last();
 		else
 		{
-			final int [] sep = followToSeparation(iTrig);
+			final int [] sep = followToSeparation(iTrig, core.resolver.SEP_MAX_SD);
 			iS = sep[0];
 			if(sep[1] >= 0)
 			{
@@ -147,8 +147,26 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 			}
 			if(stepperStop == null)
 				stepperStop = leaveJunction(iT, iS);
+			bLimitHit = sep[2] > 0;
 		}
-		final JunctionDecision dc = core.resolver.resolve(tr.phys, iTrig, iT, iS, why, bStall || bFollowStopped, iE);
+		JunctionDecision dc = core.resolver.resolve(tr.phys, iTrig, iT, iS, why, bStall || bFollowStopped, iE);
+		//SEP_EXTEND: inside a long merged stretch the arms at the limit do not tell the filaments apart; follow on and decide again
+		for (int nExt = 1; !bStall && bLimitHit && stepperStop == null && nExt <= core.resolver.SEP_EXTEND
+				&& dc.margin < core.resolver.SEP_EXTEND_DEG; nExt++)
+		{
+			final int [] sep = followToSeparation(iTrig, core.resolver.SEP_MAX_SD * (nExt + 1));
+			iS = sep[0];
+			if(sep[1] >= 0)
+			{
+				stepperStop = Stop.values()[sep[1]];
+				bFollowStopped = true;
+			}
+			if(stepperStop == null)
+				stepperStop = leaveJunction(iT, iS);
+			bLimitHit = sep[2] > 0;
+			dc = core.resolver.resolve(tr.phys, iTrig, iT, iS, why, bFollowStopped, iE);
+			dc.sepExtended = nExt;
+		}
 		core.decisions.add(dc);
 		if(core.bJoinDiag)
 			separationSignals(dc, iTrig, iS);
@@ -260,10 +278,14 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		return true;
 	}
 
+	/** the follow of the current junction was ended by its limit (SEP_MAX_SD) **/
+	boolean bLimitHit = false;
+
 	/** from the trigger point iTrig on (stepping on as needed), the separation point: the first point from which, for 2 SDs, mu1 and
-	 * A are quiet and the corrected brightness is below B_MIN times its reference at the trigger. Returns {the separation point, the
-	 * ordinal of the stepper's stop if it stopped on the way (-1: it did not)} **/
-	int [] followToSeparation(final int iTrig)
+	 * A are quiet and the corrected brightness is below B_MIN times its reference at the trigger; it ends at dMaxSD SDs of trace after
+	 * the trigger (0: no limit) and, with SEP_NEXT_JUNCTION, at the next junction. Returns {the separation point, the ordinal of the
+	 * stepper's stop if it stopped on the way (-1: it did not), 1 if the limit ended it (else 0)} **/
+	int [] followToSeparation(final int iTrig, final double dMaxSD)
 	{
 		final double SD = sd();
 		final FilamentTrigger trigger = core.trigger;
@@ -283,6 +305,10 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		int nStop = -1;
 		int k = iTrig + 1;
 		int iq = -1;
+		int nLimit = 0;
+		final boolean bNext = core.resolver.SEP_NEXT_JUNCTION;
+		final double gapNext = core.resolver.SEP_NEXT_GAP_SD * SD;
+		double aEvent = tr.arc.get(iTrig);
 		while (iS < 0)
 		{
 			//a quiet run from iq counts once the next point (quiet or not) is 2 SDs on (as ExitSearchBench.separation)
@@ -294,12 +320,22 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 					break;
 				}
 				//the follow limit (SEP_MAX_SD): the point reached, or the start of the quiet run under way
-				if(core.resolver.SEP_MAX_SD > 0 && tr.arc.get(k) - tr.arc.get(iTrig) >= core.resolver.SEP_MAX_SD * SD)
+				if(dMaxSD > 0 && tr.arc.get(k) - tr.arc.get(iTrig) >= dMaxSD * SD)
 				{
 					iS = iq >= 0 ? iq : k;
+					nLimit = 1;
 					break;
 				}
 				final double [] g = tr.sig.get(k);
+				//SEP_NEXT_JUNCTION: mu1 or A fires again after a gap without either, the next junction
+				final boolean bEvent = g[0] < trigger.MU1_MAX || g[1] > trigger.A_MIN;
+				if(bNext && bEvent && tr.arc.get(k) - aEvent >= gapNext)
+				{
+					iS = iq >= 0 ? iq : k - 1;
+					break;
+				}
+				if(bEvent)
+					aEvent = tr.arc.get(k);
 				final boolean bQuiet = !(g[0] < trigger.MU1_MAX) && !(g[1] > trigger.A_MIN) && !(g[2] / refT > trigger.B_MIN);
 				if(!bQuiet)
 					iq = -1;
@@ -314,7 +350,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 				iS = iq >= 0 ? iq : tr.last();
 			}
 		}
-		return new int [] {iS, nStop};
+		return new int [] {iS, nStop, nLimit};
 	}
 
 	/** the stepper's own way out: it steps on until it is farther than R_TUBE + STEPPER_SD + 1 SDs from the stretch iT..iS; its stop

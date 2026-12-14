@@ -43,6 +43,8 @@ public class JunctionDecision
 	public int choice = -1;
 	/** best total against the second best over E's partners (deg), infinite if there is one option **/
 	public double margin = Double.POSITIVE_INFINITY;
+	/** how many times the follow was extended (FilamentResolver.SEP_EXTEND) before this decision **/
+	public int sepExtended = 0;
 	/** the bridge chosen (cone candidate {x, y, z, dx, dy, dz (along the heading), distance, saliency, alpha, beta}), or null **/
 	public double [] bridge;
 	/** the stepper's arm was taken because of a near-tie **/
