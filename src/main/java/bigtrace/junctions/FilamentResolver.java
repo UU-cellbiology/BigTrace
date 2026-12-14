@@ -133,6 +133,10 @@ public class FilamentResolver < T extends RealType< T > >
 		ENTRY_BACK_SD = 2.5;
 		ENTRY_BACK_HEADING = true;
 		ENTRY_BACK_B = true;
+		//from 2026-12-14 (real data, ExM example 001)
+		SAL_REF_TRAIL = true;
+		SEP_MAX_SD = 8;
+		SAL_FRAC = 0.25;
 	}
 
 	final OneClickCore< T > core;

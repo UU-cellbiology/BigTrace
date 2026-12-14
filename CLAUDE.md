@@ -85,6 +85,17 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   MATCH/DIFF per trace (start, points, stop, decisions per direction); `-print` describes every decision, `-out dir` writes a JSON per
   trace (trace, decisions, projections around it); `-junctions false`, `-saliency`, `-noebackb` replay with other settings.
   `-selftest dir`: synthetic TIFs traced and replayed, 7 of 7 MATCH. Continued traces and the ROI mask are not replayed.
+- User preset from 2026-12-14 (Eugene's decision, from the real ExM example 001; synthetic set NOT measured): in `setUserPreset`
+  also `SAL_REF_TRAIL` (when A or mu1 fired, the saliency reference, and the connectivity's, is the median over the trace 4-12 SDs
+  before the entry, as B's trailing reference; stalls and B keep the 10 points up to the entry), `SEP_MAX_SD` = 8 (the follow to
+  the separation point ends 8 SDs of trace after the trigger: the point reached, or the start of a quiet run under way) and
+  `SAL_FRAC` = 0.25 (arm saliency threshold; was 0.5). Why: on ExM_MT (`analysis/oneclick/d1/exm001`, `d1/exm_compare.py`) the
+  brightness after an A trigger at a dim point never fell to 1.25 x the trigger's, so the follow ran 65.7 SDs; and a reference
+  taken inside a bright crossing (18.8 vs 4-8 along the filament) rejected the true continuation (0.43 x ref). Example 001: as it
+  is 60 % of the semi-auto trace covered, all three 100 %, decision time 4.4 -> 1.1 s; the follow limit alone is worse (47 %).
+  The trace log line records `salreftrail`, `sepmax`, `salfrac`; `OneClickReplay` reads lines without them as the earlier preset
+  (false, 0, 0.5) and overrides with `-salreftrail true|false`, `-sepmax`, `-salfrac`. ResolverBench `-preset` now includes them,
+  so it no longer reproduces the d0 preset runs.
 - ImageJ time-lapses (fixed 2026-12-14): imglib2's `PlanarRandomAccess.move(long[])` / `move(Localizable)` (all versions 5.5-8.0.0
   checked) add the z distance to every higher dimension too, so on a time (or channel) slice of a planar ImageJ image a move in z
   also moves in time. imglib2's `LineConvolution` starts every line with such a move and, when box + kernel lie inside the image,

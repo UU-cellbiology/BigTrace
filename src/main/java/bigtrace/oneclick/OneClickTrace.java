@@ -275,6 +275,9 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 			.append(bigtrace.linefield.SteerableLineFilter.bTubenessOneSided ? "onesided" : "twosided");
 		sb.append("; mu1pow=").append(String.format(L, "%.4f", core.trigger.MU1_POWER));
 		sb.append("; ebackb=").append(core.resolver.ENTRY_BACK_B);
+		sb.append("; salreftrail=").append(core.resolver.SAL_REF_TRAIL);
+		sb.append("; sepmax=").append(String.format(L, "%.4f", core.resolver.SEP_MAX_SD));
+		sb.append("; salfrac=").append(String.format(L, "%.4f", core.resolver.SAL_FRAC));
 		sb.append("; new=").append(bNew);
 		sb.append("; click=").append(vec(L, click));
 		if(start == null)
