@@ -51,6 +51,8 @@ public class JunctionDecision
 	public boolean border;
 	/** the joint assignment was made on path costs (FilamentResolver.PATH_TIE_DEG) **/
 	public boolean pathTie;
+	/** MASKED: the masked stepper stalled inside the tube and the stop became a stall junction (OneClickCore.bMaskedStall) **/
+	public boolean maskedStall;
 	/** the arm taken (KEEP, ARM), -1 otherwise **/
 	public int arm = -1;
 	/** where the trace continues (BRIDGE, ARM): position and direction, physical **/

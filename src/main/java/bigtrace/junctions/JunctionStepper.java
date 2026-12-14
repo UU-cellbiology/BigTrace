@@ -375,6 +375,16 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 			{
 				if(core.stepPlain() == null)
 				{
+					if(core.bMaskedStall && !dc.why.equals("stall") && tr.size() >= 2
+							&& (core.stopReason == Stop.NO_LINE_POINT || core.stopReason == Stop.DIRECTION))
+					{
+						//the stop inside the tube becomes a stall junction (step(): the next plain step stalls again, unmasked)
+						dc.maskedStall = true;
+						core.junctionMask = null;
+						resumeTrigger();
+						bStallDone = false;
+						return;
+					}
 					bJunctionStop = true;
 					core.stopReason = Stop.JUNCTION;
 					return;

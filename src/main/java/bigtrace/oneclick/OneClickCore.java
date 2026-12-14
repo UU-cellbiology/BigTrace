@@ -135,6 +135,10 @@ public class OneClickCore < T extends RealType< T > >
 	 * starts before the end of the last join, so the heading is measured on traced points, not on a join's path through the tube; the
 	 * heading point moves forward as needed (at most to the trigger) **/
 	public boolean bHeadAfterJoin = false;
+	/** (default false) when the stepper rerun with the mask (a MASKED decision) stalls inside the tube (no line point or direction) and the
+	 * decision was not itself a stall, the trace does not stop there (Stop.JUNCTION): the stop point is resolved as a stall junction,
+	 * whose stretch goes on along its heading (SEP_EXT_SD) **/
+	public boolean bMaskedStall = false;
 	/** the image border: a stall within this many SDs (PSF, per axis) of the border of the input is a stop at the border (BORDER),
 	 * not a junction, and the trigger is not used there **/
 	public double dBorderSD = 2.0;

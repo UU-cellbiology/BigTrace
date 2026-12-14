@@ -95,6 +95,7 @@ public class ResolverBench
 				case "-holdjoin": sHoldJoin = args[++i]; break;
 				case "-keeptoshell": bKeepToShell = Boolean.parseBoolean(args[++i]); break;
 				case "-headjoin": bHeadJoin = Boolean.parseBoolean(args[++i]); break;
+				case "-maskedstall": bMaskedStall = Boolean.parseBoolean(args[++i]); break;
 				case "-ebackstall": bEBackStall = Boolean.parseBoolean(args[++i]); break;
 				case "-ebackb": bEBackB = true; break;
 				case "-noebackb": bEBackB = false; break;
@@ -229,7 +230,7 @@ public class ResolverBench
 	static double dPathLen = Double.NaN;
 	/** options of 2026-12-14, applied after -preset (null / NaN: as set): -salreftrail b, -sepmax sd, -salfrac f, -turnmax deg,
 	 * -borderjunction b, -holdjoin sd|NaN, -keeptoshell b, -headjoin b, -ebackstall b (as OneClickReplay) **/
-	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null;
+	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null;
 	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
 	static String sHoldJoin = null;
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
@@ -289,6 +290,8 @@ public class ResolverBench
 			core.bKeepToShell = bKeepToShell;
 		if(bHeadJoin != null)
 			core.bHeadAfterJoin = bHeadJoin;
+		if(bMaskedStall != null)
+			core.bMaskedStall = bMaskedStall;
 		if(bEBackStall != null)
 			core.resolver.ENTRY_BACK_STALL = bEBackStall;
 		core.resolver.bArmPaths = bPaths;

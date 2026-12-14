@@ -369,7 +369,7 @@ public class OCVisDebug
 				dc.trusted ? ", stepper's arm kept (near-tie)" : ""));
 		if(dc.kind == JunctionDecision.Kind.MASKED)
 			sb.append(String.format(L, "  masked paths: %d points; the stepper %s%n", dc.mask == null ? 0 : dc.mask.size(),
-					dc.escaped ? "left the tube" : "stopped inside the tube"));
+					dc.escaped ? "left the tube" : dc.maskedStall ? "stalled inside the tube, resolved as a stall" : "stopped inside the tube"));
 		if(dc.target != null)
 			sb.append(String.format(L, "  continues at %s%s%n", fmt(toVoxel(dc.target, voxelSize)),
 					dc.path != null ? ", along a path of " + dc.path.size() + " points" : ""));
