@@ -10,6 +10,7 @@ import javax.swing.JOptionPane;
 import ij.CompositeImage;
 import ij.IJ;
 import ij.ImagePlus;
+import ij.ImageStack;
 import ij.gui.GenericDialog;
 import ij.process.LUT;
 
@@ -451,6 +452,8 @@ public class BigTraceLoad < T extends RealType< T > & NativeType< T > >
 		}
 		//test = all_ch_RAI.dimensionsAsLongArray();
 
+		bt.volumesImageJ = volumesImageJ(imp);
+
 		FinalInterval testRAI = new FinalInterval(Views.hyperSlice(Views.hyperSlice(bt.all_ch_RAI,4,0),3,0));
 		
 		testRAI.min( btdata.nDimIni[0] );
@@ -461,6 +464,28 @@ public class BigTraceLoad < T extends RealType< T > & NativeType< T > >
 		return true;
 	}
 	
+	/** each channel and time point of imp as its own 3D image (XYZ) on the planes of its stack (no copy), [channel][time point].
+	 * Tracing reads these instead of time or channel slices of the whole image (all_ch_RAI): imglib2's PlanarRandomAccess.move(long[])
+	 * and move(Localizable) (imglib2 5.5 to 8.0.0) add the distance along z to every higher dimension too, so a slice of a 4D or
+	 * 5D ImageJ image moved in z also moves in time (and channel), and convolutions that take the image's own access (box and kernel
+	 * inside the image) read the wrong frame. A 3D image has no higher dimension. **/
+	@SuppressWarnings( "unchecked" )
+	public static < T extends RealType< T > & NativeType< T > > RandomAccessibleInterval< T > [][] volumesImageJ(final ImagePlus imp)
+	{
+		final int nCh = imp.getNChannels(), nZ = imp.getNSlices(), nT = imp.getNFrames();
+		final ImageStack stack = imp.getStack();
+		final RandomAccessibleInterval< T > [][] out = new RandomAccessibleInterval[nCh][nT];
+		for (int c = 0; c < nCh; c++)
+			for (int t = 0; t < nT; t++)
+			{
+				final ImageStack volume = new ImageStack(imp.getWidth(), imp.getHeight());
+				for (int z = 0; z < nZ; z++)
+					volume.addSlice(null, stack.getPixels(imp.getStackIndex(c + 1, z + 1, t + 1)));
+				out[c][t] = ImageJFunctions.wrap(new ImagePlus("", volume));
+			}
+		return out;
+	}
+
 	/** creates and fills array colorsCh with channel colors,
 	 * taken from Christian Tischer reply in this thread
 	 * https://forum.image.sc/t/composite-image-channel-color/45196/3 **/

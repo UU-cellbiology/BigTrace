@@ -85,6 +85,15 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   MATCH/DIFF per trace (start, points, stop, decisions per direction); `-print` describes every decision, `-out dir` writes a JSON per
   trace (trace, decisions, projections around it); `-junctions false`, `-saliency`, `-noebackb` replay with other settings.
   `-selftest dir`: synthetic TIFs traced and replayed, 7 of 7 MATCH. Continued traces and the ROI mask are not replayed.
+- ImageJ time-lapses (fixed 2026-12-14): imglib2's `PlanarRandomAccess.move(long[])` / `move(Localizable)` (all versions 5.5-8.0.0
+  checked) add the z distance to every higher dimension too, so on a time (or channel) slice of a planar ImageJ image a move in z
+  also moves in time. imglib2's `LineConvolution` starts every line with such a move and, when box + kernel lie inside the image,
+  takes the image's own access (outside it uses the out-of-bounds access, which is fine): the x pass read frame t+dz. Hit since
+  23c27db (2026-11-13; one-click convolves the whole extended input instead of the extended box; 0.7.0 and semi-auto, which extend
+  the box, never take that path). Example: a 51-frame TIF traced on frame 0 gave a different trace from the same frame saved alone
+  (33+31 vs 74+85 points). Fix: `BigTraceLoad.volumesImageJ` makes each channel and time point its own 3D image on the stack's
+  planes (no copy, `BigTrace.volumesImageJ`), `BigTraceData.getDataSourceFull` returns those; `all_ch_RAI` stays for the display.
+  Do not convolve slices of `all_ch_RAI` (or of any 4D/5D planar image). Not reported upstream yet.
 - `MathBox` / `LineField` / `MovingBoxLineField`: the input smoothed with the tracing sigma (`enableSmoothed`, `smoothedAt`)
   and the background estimate (`background`, the mode).
 - Tubeness (from 2026-12-08 the name for the Sato et al. 1998 line measure, alpha 0.5, gammas 1;

@@ -112,6 +112,10 @@ public class BigTrace < T extends RealType< T > & NativeType< T > > implements P
 	
 	/** input data in RAI XYZC format**/
 	public RandomAccessibleInterval<T> all_ch_RAI;
+
+	/** input from ImageJ (TIF): each channel and time point as its own 3D image on the planes of the stack, [channel][time point]
+	 * (BigTraceLoad.volumesImageJ); null for XML/HDF5 and BioFormats. Tracing and measurements read these, not all_ch_RAI. **/
+	public RandomAccessibleInterval<T> [][] volumesImageJ;
 	
 	/** whether LLS transform was applied **/	
 	public boolean bApplyLLSTransform = false;

@@ -24,7 +24,7 @@ import net.imglib2.view.Views;
 
 /** Replays one-click traces made in the plugin, headless (real data, D1). With the one-click debug view on, OneClickTrace prints one
  * line per trace to the console ("One-click trace: v=1; image=...; ..."; OneClickTrace.logTrace); this reads those lines from a text
- * file (the console output pasted, other lines ignored), opens the image (TIF through ImageJ, axes as BigTraceLoad), sets the tracer
+ * file (the console output pasted, other lines ignored), opens the image (TIF through ImageJ, one 3D volume per channel and time point as BigTraceLoad), sets the tracer
  * up as the line says and traces again: the start from the click, direction 1, direction 2 (new traces only; continued traces are
  * skipped). It checks the start, and per direction the number of points, the stop reason and the number of decisions against the line
  * (MATCH / DIFF), prints every decision (OCVisDebug.describeJunction) with -print, and writes one JSON per trace for figures: the line,
@@ -66,7 +66,7 @@ public class OneClickReplay
 		}
 		if(sOut != null)
 			new File(sOut).mkdirs();
-		final Map<String, RandomAccessibleInterval<?>> images = new HashMap<>();
+		final Map<String, RandomAccessibleInterval<?> [][]> images = new HashMap<>();
 		int n = 0, nMatch = 0;
 		for (final String line : Files.readAllLines(new File(sLog).toPath()))
 		{
@@ -81,10 +81,10 @@ public class OneClickReplay
 				continue;
 			}
 			final String path = sImage != null ? sImage : m.get("image");
-			RandomAccessibleInterval<?> all = images.get(path);
+			RandomAccessibleInterval<?> [][] all = images.get(path);
 			if(all == null)
 			{
-				all = openXYZTC(path);
+				all = openVolumes(path);
 				images.put(path, all);
 			}
 			if(replay(n, m, all, line.substring(k)))
@@ -185,36 +185,21 @@ public class OneClickReplay
 		return v;
 	}
 
-	/** the image as BigTraceLoad.initDataSourcesImageJ makes it: XYZTC **/
-	@SuppressWarnings({ "rawtypes", "unchecked" })
-	static RandomAccessibleInterval<?> openXYZTC(final String path)
+	/** the image as BigTraceLoad.initDataSourcesImageJ gives it to tracing: [channel][time point] 3D volumes (BigTraceLoad.volumesImageJ) **/
+	static RandomAccessibleInterval<?> [][] openVolumes(final String path)
 	{
 		final ImagePlus imp = IJ.openImage(path);
 		if(imp == null)
 			throw new IllegalArgumentException("cannot open " + path);
-		RandomAccessibleInterval all = ImageJFunctions.wrap(imp);
-		final int nCh = imp.getNChannels(), nT = imp.getNFrames();
-		if(nCh == 1)
-			all = Views.addDimension(all, 0, 0);
-		else
-			all = Views.permute(all, 2, 3);
-		if(nT == 1)
-		{
-			all = Views.addDimension(all, 0, 0);
-			if(nCh == 1)
-				all = Views.permute(all, 3, 4);
-		}
-		if(nCh > 1)
-			all = Views.permute(all, 4, 3);
-		return all;
+		return bigtrace.BigTraceLoad.volumesImageJ(imp);
 	}
 
 	@SuppressWarnings({ "rawtypes", "unchecked" })
-	static boolean replay(final int n, final Map<String, String> m, final RandomAccessibleInterval<?> all, final String line) throws Exception
+	static boolean replay(final int n, final Map<String, String> m, final RandomAccessibleInterval<?> [][] all, final String line) throws Exception
 	{
 		final int ch = Integer.parseInt(m.get("ch")), t = Integer.parseInt(m.get("t"));
 		final double [] iv = vec(m.get("interval"));
-		final RandomAccessibleInterval src = Views.hyperSlice(Views.hyperSlice((RandomAccessibleInterval) all, 4, ch), 3, t);
+		final RandomAccessibleInterval src = all[ch][t];
 		final IntervalView input = Views.interval(src, new long [] {(long) iv[0], (long) iv[1], (long) iv[2]},
 				new long [] {(long) iv[3], (long) iv[4], (long) iv[5]});
 		return run(n, m, input, line);

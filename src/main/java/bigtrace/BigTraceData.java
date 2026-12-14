@@ -442,6 +442,9 @@ public class BigTraceData < T extends RealType< T > & NativeType< T > >
 			}
 			return (RandomAccessibleInterval<T>) imgLoader.getSetupImgLoader(nChannel).getImage(nTimePoint);
 		}
+		//not a slice of all_ch_RAI: imglib2 moves a slice of a planar (ImageJ) image in time when it moves in z (BigTraceLoad.volumesImageJ)
+		if(bt.volumesImageJ != null)
+			return bt.volumesImageJ[nChannel][nTimePoint];
 		return Views.hyperSlice(Views.hyperSlice(bt.all_ch_RAI,4,nChannel),3,nTimePoint);
 	}
 	/** output is XYZTC **/
