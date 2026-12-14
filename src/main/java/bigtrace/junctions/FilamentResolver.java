@@ -141,6 +141,8 @@ public class FilamentResolver < T extends RealType< T > >
 		SAL_REF_TRAIL = true;
 		SEP_MAX_SD = 8;
 		SAL_FRAC = 0.25;
+		//from 2026-12-14 (ExM example 002): a junction at the border with the entry heading out of the image stops there
+		core.bBorderJunction = true;
 	}
 
 	final OneClickCore< T > core;

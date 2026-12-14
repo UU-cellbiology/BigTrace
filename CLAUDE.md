@@ -96,6 +96,18 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   The trace log line records `salreftrail`, `sepmax`, `salfrac`; `OneClickReplay` reads lines without them as the earlier preset
   (false, 0, 0.5) and overrides with `-salreftrail true|false`, `-sepmax`, `-salfrac`. ResolverBench `-preset` now includes them,
   so it no longer reproduces the d0 preset runs.
+- Border junction stop in the user preset from 2026-12-14 (Eugene's decision, ExM example 002; synthetic set NOT measured):
+  `OneClickCore.bBorderJunction` (set by `setUserPreset`, off otherwise): when a junction's separation point lies within `dBorderSD`
+  (2) of a face of the input and the entry's heading points out through that face (within `dBorderExitDeg` = 45 deg of its outward
+  normal), the decision is `STOP` with `JunctionDecision.border` ("STOP (border)" in the debug output), stop reason BORDER, the trace
+  kept up to its first point within the band. Example 002 (`analysis/oneclick/d1/exm002`): the incoming filament meets one running
+  along the x border, with both arms in the band; without the stop the trace turned 126 deg onto arm 0 (the better pairings needed
+  arm 1, not connected) and followed other filaments for ~190 SDs; with the stop it ends 2.5 voxels from the semi-auto end
+  (heading 32 deg from the normal). The first version (separation point in the band alone) also stopped a filament lying along
+  z = 0 (heading 72 deg from the normal), hence the heading condition. Example 001 unchanged. Logged as `borderjunction`.
+  Also added, off and not in the preset: `FilamentResolver.TURN_MAX_DEG` (no pairing when the turn between two directions,
+  angle(-d_a, d_b), exceeds it; at 90 on example 002 the stepper then followed the border filament instead; logged `turnmax`).
+  Debug output numbers junctions per click: "junction N (direction d, k)" (`OneClickTrace.label`, also `OneClickReplay -print`).
 - ImageJ time-lapses (fixed 2026-12-14): imglib2's `PlanarRandomAccess.move(long[])` / `move(Localizable)` (all versions 5.5-8.0.0
   checked) add the z distance to every higher dimension too, so on a time (or channel) slice of a planar ImageJ image a move in z
   also moves in time. imglib2's `LineConvolution` starts every line with such a move and, when box + kernel lie inside the image,
