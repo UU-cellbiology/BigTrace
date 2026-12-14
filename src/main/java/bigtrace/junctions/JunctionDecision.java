@@ -47,6 +47,8 @@ public class JunctionDecision
 	public double [] bridge;
 	/** the stepper's arm was taken because of a near-tie **/
 	public boolean trusted;
+	/** the separation point lies at the border (OneClickCore.bBorderJunction): kind STOP, the trace stopped at the border **/
+	public boolean border;
 	/** the arm taken (KEEP, ARM), -1 otherwise **/
 	public int arm = -1;
 	/** where the trace continues (BRIDGE, ARM): position and direction, physical **/

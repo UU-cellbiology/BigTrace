@@ -282,6 +282,7 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		sb.append("; sepmax=").append(String.format(L, "%.4f", core.resolver.SEP_MAX_SD));
 		sb.append("; salfrac=").append(String.format(L, "%.4f", core.resolver.SAL_FRAC));
 		sb.append("; turnmax=").append(String.format(L, "%.4f", core.resolver.TURN_MAX_DEG));
+		sb.append("; borderjunction=").append(core.bBorderJunction);
 		sb.append("; new=").append(bNew);
 		sb.append("; click=").append(vec(L, click));
 		if(start == null)

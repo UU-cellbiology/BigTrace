@@ -146,6 +146,23 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		core.decisions.add(dc);
 		if(core.bJoinDiag)
 			separationSignals(dc, iTrig, iS);
+		if(core.bBorderJunction && dc.pS != null && nearBorderPhys(dc.pS))
+		{
+			//junction at the border: stop at the first point of the stretch within the border band
+			dc.kind = JunctionDecision.Kind.STOP;
+			dc.border = true;
+			int iB = iS;
+			for (int i = iT + 1; i <= iS; i++)
+				if(nearBorder(tr.grid.get(i)))
+				{
+					iB = i;
+					break;
+				}
+			truncate(iB + 1);
+			bJunctionStop = true;
+			core.stopReason = Stop.BORDER;
+		}
+		else
 		switch (dc.kind)
 		{
 			case KEEP:
@@ -425,7 +442,21 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 	/** the grid position x lies within dBorderSD SDs (PSF, per axis) of the border of the input (axes of one voxel do not count) **/
 	boolean nearBorder(final double [] x)
 	{
-		final double [] p = core.field.toInput(x);
+		return nearBorderInput(core.field.toInput(x));
+	}
+
+	/** as nearBorder, for a physical position **/
+	boolean nearBorderPhys(final double [] x)
+	{
+		final double [] p = new double[3];
+		for (int d = 0; d < 3; d++)
+			p[d] = x[d] / core.voxelSize[d];
+		return nearBorderInput(p);
+	}
+
+	/** as nearBorder, for a position in input voxels **/
+	boolean nearBorderInput(final double [] p)
+	{
 		for (int d = 0; d < Math.min(3, core.input.numDimensions()); d++)
 			if(core.input.dimension(d) > 1 && Math.min(p[d] - core.input.min(d), core.input.max(d) - p[d]) <= core.dBorderSD * core.sigma[d])
 				return true;

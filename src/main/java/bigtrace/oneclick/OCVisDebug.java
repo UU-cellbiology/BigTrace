@@ -323,7 +323,7 @@ public class OCVisDebug
 	static String summary(final JunctionDecision dc)
 	{
 		final StringBuilder sb = new StringBuilder();
-		sb.append(dc.kind == JunctionDecision.Kind.STOP ? "STOP (unresolved)" : dc.kind.toString());
+		sb.append(dc.kind == JunctionDecision.Kind.STOP ? (dc.border ? "STOP (border)" : "STOP (unresolved)") : dc.kind.toString());
 		sb.append(", ").append(dc.why);
 		if(!Double.isInfinite(dc.margin))
 			sb.append(String.format(java.util.Locale.US, ", margin %.1f\u00B0", dc.margin));
