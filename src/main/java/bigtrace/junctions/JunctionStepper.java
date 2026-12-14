@@ -475,6 +475,23 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		return false;
 	}
 
+	/** diagnostics (observe-only): per point of the direction's trace {x, y, z (physical), arc (physical), mu1, A, ic, icRef, fired
+	 * (bits: 1 mu1, 2 A, 4 B)}; points joined along a path or a curve carry the signals recorded with them **/
+	public java.util.List<double[]> signalRows()
+	{
+		final java.util.List<double[]> out = new java.util.ArrayList<>();
+		for (int i = 0; i < tr.size(); i++)
+		{
+			final double [] p = tr.phys.get(i), s = tr.sig.get(i);
+			final String w = tr.why.get(i);
+			int f = 0;
+			for (final String r : w.split("\\+"))
+				f |= r.equals("mu1") ? 1 : r.equals("A") ? 2 : r.equals("B") ? 4 : 0;
+			out.add(new double [] {p[0], p[1], p[2], tr.arc.get(i), s[0], s[1], s[2], s[3], f});
+		}
+		return out;
+	}
+
 	/** adds the current point and the trigger's signals to the trace **/
 	public void record()
 	{

@@ -279,6 +279,7 @@ public class OneClickReplay
 		boolean bMatch = true;
 		final List<List<double[]>> P = new ArrayList<>();
 		final List<List<JunctionDecision>> D = new ArrayList<>();
+		final List<List<double[]>> S = new ArrayList<>();
 		final List<String> stops = new ArrayList<>();
 		if(start == null || "none".equals(m.get("start")))
 		{
@@ -306,6 +307,7 @@ public class OneClickReplay
 				while ((q = core.step()) != null)
 					pts.add(phys(q, vox));
 				P.add(pts);
+				S.add(core.traceSignals());
 				D.add(new ArrayList<>(core.decisions));
 				stops.add(String.valueOf(core.stopReason));
 				final String got = (pts.size() - 1) + "," + core.stopReason + "," + core.decisions.size();
@@ -323,7 +325,7 @@ public class OneClickReplay
 		}
 		System.out.println((bAsLogged ? (bMatch ? "MATCH " : "DIFF  ") : "") + rep);
 		if(sOut != null)
-			write(new File(sOut, String.format(Locale.US, "trace%03d.json", n)), line, input, vox, sigma, start, P, D, stops, bAsLogged && bMatch);
+			write(new File(sOut, String.format(Locale.US, "trace%03d.json", n)), line, input, vox, sigma, start, P, D, S, stops, bAsLogged && bMatch);
 		core.release();
 		return bMatch;
 	}
@@ -335,7 +337,7 @@ public class OneClickReplay
 
 	static < T extends RealType< T > > void write(final File file, final String line, final IntervalView<T> input, final double [] vox,
 			final double [] sigma, final double [] start, final List<List<double[]>> P, final List<List<JunctionDecision>> D,
-			final List<String> stops, final boolean bMatch) throws Exception
+			final List<List<double[]>> S, final List<String> stops, final boolean bMatch) throws Exception
 	{
 		final StringBuilder sb = new StringBuilder("{");
 		sb.append("\"log\":\"").append(line.replace("\\", "\\\\").replace("\"", "\\\"")).append("\",");
@@ -345,7 +347,7 @@ public class OneClickReplay
 		for (int k = 0; k < P.size(); k++)
 		{
 			sb.append(k > 0 ? "," : "").append("{\"stop\":\"").append(stops.get(k)).append("\",\"p\":").append(ResolverExamples.pts(P.get(k), 1))
-				.append(",\"dec\":[");
+				.append(",\"sig\":").append(ResolverExamples.pts(S.get(k), 9)).append(",\"dec\":[");
 			for (int j = 0; j < D.get(k).size(); j++)
 			{
 				final JunctionDecision dc = D.get(k).get(j);

@@ -177,6 +177,12 @@ public class OneClickCore < T extends RealType< T > >
 	/** stepping with junctions resolved (bResolve) **/
 	final JunctionStepper< T > junctions = new JunctionStepper<>(this);
 
+	/** diagnostics: the trigger's signals at every point of the current direction (JunctionStepper.signalRows) **/
+	public java.util.List<double[]> traceSignals()
+	{
+		return junctions.signalRows();
+	}
+
 	/** result of linePoint **/
 	public static class LinePoint
 	{
