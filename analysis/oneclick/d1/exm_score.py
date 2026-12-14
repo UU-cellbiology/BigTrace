@@ -3,7 +3,7 @@ reference, length off it, share of the reference covered, and the decisions. Usa
 import json, sys, numpy as np
 csv, VOX, SDV = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
 L = open(csv).read().split('\n')
-i = L.index('Name,semi-auto'); k = i
+i = next(n for n, l in enumerate(L) if l.startswith('Name,semi-auto')); k = i
 while not L[k].startswith('SegmentsNumber'): k += 1
 ref = np.array([[float(v) for v in l.strip(',').split(',')] for l in L[k+1:] if l and not l.startswith(('Segment', 'End'))])
 def dmin(a, b):

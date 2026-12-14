@@ -327,6 +327,8 @@ public class OCVisDebug
 		sb.append(", ").append(dc.why);
 		if(!Double.isInfinite(dc.margin))
 			sb.append(String.format(java.util.Locale.US, ", margin %.1f\u00B0", dc.margin));
+		if(dc.pathTie)
+			sb.append(" (path costs)");
 		if(dc.trusted)
 			sb.append(" (stepper kept)");
 		sb.append(", ").append(dc.arms.size()).append(dc.arms.size() == 1 ? " arm" : " arms");

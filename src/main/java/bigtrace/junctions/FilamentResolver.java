@@ -61,6 +61,13 @@ public class FilamentResolver < T extends RealType< T > >
 	/** turn limit (default 0, off): two of the entry and the arms are never paired when the turn between them, the angle between the
 	 * first's direction reversed (into the junction) and the second's (out of it), is above TURN_MAX_DEG **/
 	public double TURN_MAX_DEG = 0;
+	/** path tie-break (default 0, off; needs bConnect): when the entry's two cheapest allowed partners differ by less than PATH_TIE_DEG
+	 * in pair cost, every allowed pair's cost is replaced by its path cost (pathCost: the bends of the cheapest path through the tube
+	 * at its two ends) and the joint assignment is made on those **/
+	public double PATH_TIE_DEG = 0;
+	/** with the path tie-break, the entry's partner from the cheapest joint pairing on path costs (no TIE_DEG preference for the
+	 * entry's cheapest pair); default false: decided as without it (ArmMatching.decide(TIE_DEG)) **/
+	public boolean PATH_TIE_JOINT = false;
 
 	//------------------ connectivity
 	/** connectivity (default off): two of the entry and the arms can be paired only when a path joins them through the tube (within
@@ -269,10 +276,12 @@ public class FilamentResolver < T extends RealType< T > >
 		}
 		if(bKeepField)
 			keepField(dc, fj, stretch, cn);
+		if(PATH_TIE_DEG > 0 && cn != null && dc.arms.size() >= 2)
+			pathTie(dc, m, cn, L);
 		if(!dc.arms.isEmpty())
 		{
 			m.run();
-			dc.choice = m.decide(TIE_DEG);
+			dc.choice = m.decide(dc.pathTie && PATH_TIE_JOINT ? 0 : TIE_DEG);
 			dc.margin = m.margin();
 		}
 		dc.ambiguous = dc.margin < TIE_DEG;
@@ -400,6 +409,88 @@ public class FilamentResolver < T extends RealType< T > >
 						dMin = Math.min(dMin, fields.nd(p, q));
 					dc.fieldDist[i] = (float) dMin;
 				}
+	}
+
+	/** PATH_TIE_DEG: if the entry's two cheapest allowed partners are within PATH_TIE_DEG, the costs of all allowed pairs become their
+	 * path costs (pairs without a path keep theirs) **/
+	void pathTie(final JunctionDecision dc, final ArmMatching m, final TubeConnectivity< T > cn, final List<double[]> L)
+	{
+		double c1 = Double.POSITIVE_INFINITY, c2 = Double.POSITIVE_INFINITY;
+		for (int j = 1; j < L.size(); j++)
+		{
+			if(!m.allowed[0][j])
+				continue;
+			final double c = m.cost[0][j];
+			if(c < c1)
+			{
+				c2 = c1;
+				c1 = c;
+			}
+			else if(c < c2)
+				c2 = c;
+		}
+		if(!(c2 - c1 < PATH_TIE_DEG))
+			return;
+		dc.pathTie = true;
+		for (int i = 0; i < L.size(); i++)
+			for (int j = i + 1; j < L.size(); j++)
+			{
+				if(!m.allowed[i][j])
+					continue;
+				final List<double[]> pa = cn.path(i, j);
+				if(pa != null)
+					m.cost[i][j] = pathCost(L.get(i), L.get(j), pa);
+			}
+	}
+
+	/** the path cost of the path from a to b (a, b {x, y, z, dx, dy, dz (outward)}, physical): the path with a and b as its ends,
+	 * resampled every 0.25 SDs and smoothed over 1 SD (ends kept); the mean of the angle between a's inward direction and the path's
+	 * first 1.5 SDs and the angle between its last 1.5 SDs and b's outward direction (deg; as analysis/oneclick/d0/path_shape.py) **/
+	double pathCost(final double [] a, final double [] b, final List<double[]> path)
+	{
+		final List<double[]> P = new ArrayList<>();
+		P.add(new double [] {a[0], a[1], a[2]});
+		for (final double [] q : path)
+			P.add(q);
+		P.add(new double [] {b[0], b[1], b[2]});
+		final double [] s = new double[P.size()];
+		for (int i = 1; i < P.size(); i++)
+			s[i] = s[i - 1] + nd(P.get(i - 1), P.get(i));
+		final double step = 0.25, len = s[s.length - 1];
+		final List<double[]> Q = new ArrayList<>();
+		int k = 0;
+		for (double t = 0; ; t += step)
+		{
+			final double tt = Math.min(t, len);
+			while (k < s.length - 2 && s[k + 1] < tt)
+				k++;
+			final double w = s[k + 1] > s[k] ? (tt - s[k]) / (s[k + 1] - s[k]) : 0;
+			final double [] p0 = P.get(k), p1 = P.get(k + 1);
+			Q.add(new double [] {p0[0] + w * (p1[0] - p0[0]), p0[1] + w * (p1[1] - p0[1]), p0[2] + w * (p1[2] - p0[2])});
+			if(tt >= len)
+				break;
+		}
+		final int n = Q.size();
+		final List<double[]> S = new ArrayList<>(Q);
+		if(n >= 5)
+			for (int i = 2; i < n - 2; i++)
+			{
+				final double [] m = new double[3];
+				for (int j = -2; j <= 2; j++)
+					for (int d = 0; d < 3; d++)
+						m[d] += Q.get(i + j)[d] / 5;
+				S.set(i, m);
+			}
+		final int i15 = Math.min(n - 1, 6);
+		final double [] u0 = new double[3], u1 = new double[3];
+		for (int d = 0; d < 3; d++)
+		{
+			u0[d] = S.get(i15)[d] - S.get(0)[d];
+			u1[d] = S.get(n - 1)[d] - S.get(Math.max(0, n - 7))[d];
+		}
+		final double leave = JunctionGeometry.ang(new double [] {-a[3], -a[4], -a[5]}, u0);
+		final double arrive = JunctionGeometry.ang(u1, new double [] {b[3], b[4], b[5]});
+		return 0.5 * (leave + arrive);
 	}
 
 	/** the median saliency of the trace at the reference points ref (refRange) **/

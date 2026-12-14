@@ -49,6 +49,8 @@ public class JunctionDecision
 	public boolean trusted;
 	/** the separation point lies at the border (OneClickCore.bBorderJunction): kind STOP, the trace stopped at the border **/
 	public boolean border;
+	/** the joint assignment was made on path costs (FilamentResolver.PATH_TIE_DEG) **/
+	public boolean pathTie;
 	/** the arm taken (KEEP, ARM), -1 otherwise **/
 	public int arm = -1;
 	/** where the trace continues (BRIDGE, ARM): position and direction, physical **/

@@ -84,6 +84,8 @@ public class ResolverBench
 				case "-tube": bTube = true; break;
 				case "-profile": bProfile = true; break;
 				case "-paths": bPaths = true; break;
+				case "-pathtie": dPathTie = Double.parseDouble(args[++i]); break;
+				case "-pathtiejoint": bPathTieJoint = true; break;
 				case "-ebackb": bEBackB = true; break;
 				case "-noebackb": bEBackB = false; break;
 				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
@@ -209,6 +211,10 @@ public class ResolverBench
 	static double dMaskSD = 1.5;
 	/** the stretch after a stepper stop (-sepext, FilamentResolver.SEP_EXT_SD) **/
 	static double dSepExt = 0;
+	/** FilamentResolver.PATH_TIE_DEG (-pathtie deg), applied after -preset; NaN: as set **/
+	static double dPathTie = Double.NaN;
+	/** FilamentResolver.PATH_TIE_JOINT (-pathtiejoint) **/
+	static boolean bPathTieJoint = false;
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
 	static double dEBack = 0;
 	static boolean bEBackHead = false;
@@ -244,6 +250,10 @@ public class ResolverBench
 			core.resolver.setUserPreset();
 		if(bEBackB != null)
 			core.resolver.ENTRY_BACK_B = bEBackB;
+		if(!Double.isNaN(dPathTie))
+			core.resolver.PATH_TIE_DEG = dPathTie;
+		if(bPathTieJoint)
+			core.resolver.PATH_TIE_JOINT = true;
 		core.resolver.bArmPaths = bPaths;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
