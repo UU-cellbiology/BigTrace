@@ -65,6 +65,10 @@ public class JunctionDecision
 	 * if not connected) and the entry's pair cost with it (deg) **/
 	public List<List<double[]>> armPaths;
 	public double [] armPairCost;
+	/** diagnostics (FilamentResolver.bArmPaths): for every pair i < j of the entry (0) and the arms (k + 1) connected through the tube,
+	 * {i, j, pair cost} and the cheapest path from i to j (TubeConnectivity.path, physical, from i's point) **/
+	public List<double[]> pairInfo;
+	public List<List<double[]>> pairPaths;
 	public long fieldVoxels;
 
 	//------------------ connectivity (FilamentResolver.bConnect)

@@ -37,14 +37,14 @@ import net.imglib2.view.Views;
  * (OneClickCore.bJoinDiag); the JSON then has the trigger signals along every followed stretch (sepSig: arc from the trigger in SDs,
  * mu1, A, brightness / its reference at the trigger, x, y, z; sepRow: the separation point) and every tube shell voxel with the arm
  * tests (shell: x, y, z, distance, saliency / salRef, line point, |cos| to the normal, near before; before: those points).
- * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-out dir] console.txt
+ * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-out dir] console.txt
  * Self test: OneClickReplay -selftest dir: synthetic stacks saved as TIF, traced as OneClickTrace does with its log lines (logLine)
  * in dir/console.txt, then replayed; every trace must MATCH. **/
 public class OneClickReplay
 {
 	static String sImage = null, sOut = null;
 	static Boolean bJunctions = null;
-	static boolean bSaliency = false, bNoEBackB = false, bPrint = false, bDiag = false;
+	static boolean bSaliency = false, bNoEBackB = false, bPrint = false, bDiag = false, bPaths = false;
 	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null;
 	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
 	static String sHoldJoin = null;
@@ -64,6 +64,7 @@ public class OneClickReplay
 				case "-noebackb": bNoEBackB = true; break;
 				case "-print": bPrint = true; break;
 				case "-diag": bDiag = true; break;
+				case "-paths": bPaths = true; break;
 				case "-salreftrail": bSalRefTrail = Boolean.parseBoolean(args[++i]); break;
 				case "-sepmax": dSepMax = Double.parseDouble(args[++i]); break;
 				case "-salfrac": dSalFrac = Double.parseDouble(args[++i]); break;
@@ -78,7 +79,7 @@ public class OneClickReplay
 		}
 		if(sLog == null)
 		{
-			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-out dir] console.txt");
+			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-out dir] console.txt");
 			return;
 		}
 		if(sOut != null)
@@ -279,6 +280,7 @@ public class OneClickReplay
 		if("true".equals(m.get("mask")))
 			System.out.println("trace " + n + ": traced with the ROI mask on; replayed without it");
 		core.bJoinDiag = bDiag;
+		core.resolver.bArmPaths = bPaths;
 		core.init();
 		core.setInput(input);
 		core.clearTrace();
@@ -369,6 +371,18 @@ public class OneClickReplay
 						dc.target == null ? "null" : ResolverExamples.arr(dc.target), Double.isInfinite(dc.margin) ? -1 : dc.margin, dc.alone,
 						dc.comp == null ? "null" : java.util.Arrays.toString(dc.comp), dc.path == null ? "null" : ResolverExamples.pts(dc.path, 1),
 						dc.mask == null ? "null" : ResolverExamples.pts(dc.mask, 1), dc.ms));
+				if(dc.pairInfo != null)
+				{
+					sb.setLength(sb.length() - 1);
+					sb.append(",\"pairs\":[");
+					for (int q = 0; q < dc.pairInfo.size(); q++)
+					{
+						final double [] pi = dc.pairInfo.get(q);
+						sb.append(q > 0 ? "," : "").append(String.format(Locale.US, "{\"i\":%d,\"j\":%d,\"cost\":%.3f,\"path\":%s}", (int) pi[0], (int) pi[1],
+								pi[2], ResolverExamples.pts(dc.pairPaths.get(q), 1)));
+					}
+					sb.append("]}");
+				}
 				if(!dc.sepSig.isEmpty())
 				{
 					sb.setLength(sb.length() - 1);

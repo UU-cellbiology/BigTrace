@@ -255,6 +255,17 @@ public class FilamentResolver < T extends RealType< T > >
 				dc.armPairCost[k] = m.cost[0][k + 1];
 				dc.armPaths.add(cn.path(0, k + 1));
 			}
+			dc.pairInfo = new ArrayList<>();
+			dc.pairPaths = new ArrayList<>();
+			for (int i = 0; i < L.size(); i++)
+				for (int j = i + 1; j < L.size(); j++)
+				{
+					final List<double[]> pa = cn.path(i, j);
+					if(pa == null)
+						continue;
+					dc.pairInfo.add(new double [] {i, j, m.cost[i][j]});
+					dc.pairPaths.add(pa);
+				}
 		}
 		if(bKeepField)
 			keepField(dc, fj, stretch, cn);
