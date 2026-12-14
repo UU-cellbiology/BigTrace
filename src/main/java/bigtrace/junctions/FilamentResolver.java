@@ -68,6 +68,9 @@ public class FilamentResolver < T extends RealType< T > >
 	/** with the path tie-break, the entry's partner from the cheapest joint pairing on path costs (no TIE_DEG preference for the
 	 * entry's cheapest pair); default false: decided as without it (ArmMatching.decide(TIE_DEG)) **/
 	public boolean PATH_TIE_JOINT = false;
+	/** with the path tie-break, a winding penalty added to every path cost: PATH_LEN_DEG x (path length / chord - 1), lengths in SDs
+	 * (deg; 0: off; at 90 a path 1.5 times its chord costs 45 deg more, as much as an arm left alone) **/
+	public double PATH_LEN_DEG = 0;
 
 	//------------------ connectivity
 	/** connectivity (default off): two of the entry and the arms can be paired only when a path joins them through the tube (within
@@ -445,7 +448,8 @@ public class FilamentResolver < T extends RealType< T > >
 
 	/** the path cost of the path from a to b (a, b {x, y, z, dx, dy, dz (outward)}, physical): the path with a and b as its ends,
 	 * resampled every 0.25 SDs and smoothed over 1 SD (ends kept); the mean of the angle between a's inward direction and the path's
-	 * first 1.5 SDs and the angle between its last 1.5 SDs and b's outward direction (deg; as analysis/oneclick/d0/path_shape.py) **/
+	 * first 1.5 SDs and the angle between its last 1.5 SDs and b's outward direction (deg; as analysis/oneclick/d0/path_shape.py),
+	 * plus the winding penalty PATH_LEN_DEG x (length / chord - 1) **/
 	double pathCost(final double [] a, final double [] b, final List<double[]> path)
 	{
 		final List<double[]> P = new ArrayList<>();
@@ -490,7 +494,9 @@ public class FilamentResolver < T extends RealType< T > >
 		}
 		final double leave = JunctionGeometry.ang(new double [] {-a[3], -a[4], -a[5]}, u0);
 		final double arrive = JunctionGeometry.ang(u1, new double [] {b[3], b[4], b[5]});
-		return 0.5 * (leave + arrive);
+		final double chord = nd(P.get(0), P.get(P.size() - 1));
+		final double wind = PATH_LEN_DEG > 0 && chord > 0 ? PATH_LEN_DEG * Math.max(0, len / chord - 1) : 0;
+		return 0.5 * (leave + arrive) + wind;
 	}
 
 	/** the median saliency of the trace at the reference points ref (refRange) **/

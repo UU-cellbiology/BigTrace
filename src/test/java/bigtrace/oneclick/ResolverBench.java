@@ -86,6 +86,7 @@ public class ResolverBench
 				case "-paths": bPaths = true; break;
 				case "-pathtie": dPathTie = Double.parseDouble(args[++i]); break;
 				case "-pathtiejoint": bPathTieJoint = true; break;
+				case "-pathlen": dPathLen = Double.parseDouble(args[++i]); break;
 				case "-ebackb": bEBackB = true; break;
 				case "-noebackb": bEBackB = false; break;
 				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
@@ -215,6 +216,8 @@ public class ResolverBench
 	static double dPathTie = Double.NaN;
 	/** FilamentResolver.PATH_TIE_JOINT (-pathtiejoint) **/
 	static boolean bPathTieJoint = false;
+	/** FilamentResolver.PATH_LEN_DEG (-pathlen deg) **/
+	static double dPathLen = Double.NaN;
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
 	static double dEBack = 0;
 	static boolean bEBackHead = false;
@@ -254,6 +257,8 @@ public class ResolverBench
 			core.resolver.PATH_TIE_DEG = dPathTie;
 		if(bPathTieJoint)
 			core.resolver.PATH_TIE_JOINT = true;
+		if(!Double.isNaN(dPathLen))
+			core.resolver.PATH_LEN_DEG = dPathLen;
 		core.resolver.bArmPaths = bPaths;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
