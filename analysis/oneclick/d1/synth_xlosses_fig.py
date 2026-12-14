@@ -3,13 +3,17 @@ them (ResolverBench d1/synth/before vs today). Traces from ResolverExamples -pre
 -borderjunction false -holdjoin NaN -keeptoshell false] -out d1/synth/xlosses/before|today (specs in d1/synth/xlosses/specs.txt).
 Per case two panels, before (left) and today (right): maximum projection along z, the filaments (own blue, other orange, dotted), the
 tracer alone (grey dashed), the trace with the resolver (black), every decision's stretch (blue band) with its entry (x, numbered) and
-heading (arrow), arms (open triangles), the click (square); scale bar 5 SDs."""
+heading (arrow), arms (open triangles), the click (square); scale bar 5 SDs.
+Other sets: synth_xlosses_fig.py dir run_a label_a run_b label_b "title" (dir under d1/synth, with specs.txt and one folder per run)."""
 import os, json, sys
 import numpy as np, matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-D = os.path.dirname(os.path.abspath(__file__)) + '/synth/xlosses/'
+A = sys.argv[1:] if len(sys.argv) > 1 else ['xlosses', 'before', 'before', 'today', 'today',
+                                              'Shallow crossings (15°, xy) right before 2026-12-14, wrong with its additions; scale bar 5 SDs']
+D = os.path.dirname(os.path.abspath(__file__)) + '/synth/' + A[0] + '/'
+RA, LA, RB, LB, TITLE = A[1:6]
 plt.rcParams.update({'font.size': 7, 'axes.linewidth': 0.6})
 OWN, OTHER = '#257de0', '#f47230'
 CASES = [l for l in open(D + 'specs.txt').read().split()]
@@ -51,19 +55,20 @@ def panel(ax, J, title, lab, lim):
     ax.text(0.0, -0.03, f"{lab}: {J['res']['outcome']}\n" + '\n'.join(txt), transform=ax.transAxes, fontsize=4.6, va='top')
 
 
-NR = 6
-fig = plt.figure(figsize=(7.2, 9.0))
+NR = (len(CASES) + 2) // 2
+fig = plt.figure(figsize=(7.2, 1.5 * NR))
 gs = fig.add_gridspec(NR, 5, width_ratios=[1, 1, 0.06, 1, 1], hspace=0.62, wspace=0.04, left=0.01, right=0.99, top=0.95, bottom=0.05)
 for k, spec in enumerate(CASES):
     n, ds, fam, cfg, p1, p2, var, snr, seed, probe = spec.split(':')
-    Jb, Jt = (json.load(open(f'{D}{r}/{n}.json')) for r in ('before', 'today'))
+    Jb, Jt = (json.load(open(f'{D}{r}/{n}.json')) for r in (RA, RB))
     P = np.vstack([np.array(J[w]['p']) for J in (Jb, Jt) for w in ('base', 'res')])
     psf = np.array(Jb['psf'])
     lim = ([P[:, 0].min() - 2 * psf[0], P[:, 1].min() - 4 * psf[1]], [P[:, 0].max() + 2 * psf[0], P[:, 1].max() + 4 * psf[1]])
     r, c = k // 2, 3 * (k % 2)
-    title = f"{'abcdefghijk'[k]}  {ds}, {'noise-free' if float(snr) == 0 else 'SNR ' + snr}, seed {seed}, probe {probe}"
-    panel(fig.add_subplot(gs[r, c]), Jb, title, 'before', lim)
-    panel(fig.add_subplot(gs[r, c + 1]), Jt, '', 'today', lim)
+    title = f"{'abcdefghijk'[k]}  {ds}, {'noise-free' if float(snr) == 0 else 'SNR ' + snr}, seed {seed}, probe {probe}" + \
+        ('' if A[0] == 'xlosses' else f", {cfg} {p1}°")
+    panel(fig.add_subplot(gs[r, c]), Jb, title, LA, lim)
+    panel(fig.add_subplot(gs[r, c + 1]), Jt, '', LB, lim)
 ax = fig.add_subplot(gs[NR - 1, 3:]); ax.axis('off')
 from matplotlib.lines import Line2D
 h = [Line2D([], [], color=OWN, ls=(0, (1, 1.5))), Line2D([], [], color=OTHER, ls=(0, (1, 1.5))), Line2D([], [], color='0.5', ls=(0, (3, 1.5))),
@@ -71,7 +76,7 @@ h = [Line2D([], [], color=OWN, ls=(0, (1, 1.5))), Line2D([], [], color=OTHER, ls
      Line2D([], [], marker='^', mfc='w', mec='k', ls=''), Line2D([], [], marker='s', color='k', ls='', ms=3)]
 ax.legend(h, ['own filament', 'other filament', 'tracer alone', 'with the resolver', 'stretch (trigger to separation point)',
               'entry, heading', 'arm', 'click'], loc='center', fontsize=5.5, frameon=False, ncol=2)
-fig.suptitle('Shallow crossings (15°, xy) right before 2026-12-14, wrong with its additions; scale bar 5 SDs', fontsize=7, x=0.02, ha='left')
-fig.savefig(D + 'synth_xlosses.png', dpi=300)
-fig.savefig(D + 'synth_xlosses.pdf')
+fig.suptitle(TITLE, fontsize=7, x=0.02, ha='left')
+fig.savefig(D + 'synth_' + A[0] + '.png', dpi=300)
+fig.savefig(D + 'synth_' + A[0] + '.pdf')
 print('written')
