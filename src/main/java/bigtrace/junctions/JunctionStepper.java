@@ -172,7 +172,16 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 				//the stepper's points stand; its stop too (the next step stops again, and the stall is resolved then)
 				if(stepperStop != null)
 					core.stopReason = stepperStop;
+				else if(core.bKeepToShell)
+				{
+					//only up to the tube's shell, the trigger starts again there as after a join
+					final int iShell = shellCrossing(iT, iS);
+					if(iShell >= 0)
+						truncate(iShell + 1);
+				}
 				resumeTrigger();
+				if(stepperStop == null && core.bKeepToShell)
+					dHoldSD = Double.isNaN(core.dTriggerStartJoinSD) ? core.dTriggerStartSD : core.dTriggerStartJoinSD;
 				break;
 			case STOP:
 				truncate(iT + 1);
@@ -312,6 +321,22 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 				return core.stopReason;
 		}
 		return null;
+	}
+
+	/** the first trace point after iS farther than R_TUBE from the stretch iT..iS, or -1 **/
+	int shellCrossing(final int iT, final int iS)
+	{
+		final FilamentResolver< T > r = core.resolver;
+		for (int k = iS + 1; k < tr.size(); k++)
+		{
+			final double [] p = tr.phys.get(k);
+			double dMin = Double.POSITIVE_INFINITY;
+			for (int i = iT; i <= iS; i++)
+				dMin = Math.min(dMin, r.nd(p, tr.phys.get(i)));
+			if(dMin > r.R_TUBE)
+				return k;
+		}
+		return -1;
 	}
 
 	/** MASKED: the stepper from the entry (the current point) with the line points within MASK_SD of the paired paths not used, until

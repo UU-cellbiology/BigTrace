@@ -127,6 +127,10 @@ public class OneClickCore < T extends RealType< T > >
 	public double dTriggerStartSD = 3.0;
 	/** as dTriggerStartSD, after the trace joined an arm or a bridge (its end is R_TUBE SDs from the junction); NaN: dTriggerStartSD **/
 	public double dTriggerStartJoinSD = Double.NaN;
+	/** after a KEEP decision whose stepper left the junction (default false): its points are kept only up to the first one farther
+	 * than R_TUBE from the stretch (the tube's shell), and the trigger starts again there with the hold-off after a join
+	 * (dTriggerStartJoinSD); off: the points out to R_TUBE + STEPPER_SD + 1 SDs are kept and the hold-off is dTriggerStartSD **/
+	public boolean bKeepToShell = false;
 	/** the image border: a stall within this many SDs (PSF, per axis) of the border of the input is a stop at the border (BORDER),
 	 * not a junction, and the trigger is not used there **/
 	public double dBorderSD = 2.0;
