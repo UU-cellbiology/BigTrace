@@ -52,6 +52,8 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 
 	/** whether we are starting a new trace or continue with existing **/
 	public boolean bNewTrace;
+	/** junctions shown in the debug view since the click (numbered per click, both directions) **/
+	int nJunctionsClick = 0;
 
 	/** if true, inserts ROI to the list with nInsertROIInd  index,
 	 * otherwise just adds ROI to the end **/
@@ -122,6 +124,7 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		core.occupied = bUseMask ? (v -> traceMask.isOccupied(v)) : null;
 		bt.visualBoxes.bShowTraceBox = true;
 		core.clearTrace();
+		nJunctionsClick = 0;
 		if(bLiveUpdate && bt.bOCVisDebugEnabled && bt.ocVisDebug != null)
 			bt.ocVisDebug.clearJunction();
 
@@ -278,6 +281,7 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		sb.append("; salreftrail=").append(core.resolver.SAL_REF_TRAIL);
 		sb.append("; sepmax=").append(String.format(L, "%.4f", core.resolver.SEP_MAX_SD));
 		sb.append("; salfrac=").append(String.format(L, "%.4f", core.resolver.SAL_FRAC));
+		sb.append("; turnmax=").append(String.format(L, "%.4f", core.resolver.TURN_MAX_DEG));
 		sb.append("; new=").append(bNew);
 		sb.append("; click=").append(vec(L, click));
 		if(start == null)
@@ -408,10 +412,18 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		final int n = core.decisions.size();
 		for(int i = nShown; i < n; i++)
 		{
-			bt.ocVisDebug.showJunction(core.decisions.get(i),
-					(bFirstTrace ? "direction 1" : bNewTrace ? "direction 2" : "continued") + ", junction " + (i + 1), core.voxelSize, core.sigma[0] * core.voxelSize[0]);
+			nJunctionsClick++;
+			bt.ocVisDebug.showJunction(core.decisions.get(i), label(nJunctionsClick, bFirstTrace ? "direction 1" : bNewTrace ? "direction 2" : "continued", i + 1),
+					core.voxelSize, core.sigma[0] * core.voxelSize[0]);
 		}
 		return n;
+	}
+
+	/** the label of a junction in the debug output: its number since the click (both directions), then the direction and its number
+	 * there, e.g. "junction 12 (direction 2, 1)" **/
+	public static String label(final int nClick, final String sDirection, final int nDirection)
+	{
+		return "junction " + nClick + " (" + sDirection + ", " + nDirection + ")";
 	}
 
 	/** shows the box of the hessian if it moved **/

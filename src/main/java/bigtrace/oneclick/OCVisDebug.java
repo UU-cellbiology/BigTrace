@@ -163,7 +163,7 @@ public class OCVisDebug
 	 * One decision of the junction resolver: shown in BVV with its field (see the class description), a message in BVV, a description
 	 * in the console (bJunctionConsole), then a pause (nJunctionDelayMs) or, with bJunctionWaitKey, a wait for the continue key.
 	 * @param dc the decision (positions physical)
-	 * @param sLabel which junction, e.g. "direction 1, junction 2"
+	 * @param sLabel which junction, e.g. "junction 12 (direction 2, 1)" (OneClickTrace.label)
 	 * @param voxelSize voxel size the physical positions are divided by
 	 * @param sdPhys the tracing SD (xy), physical
 	 */

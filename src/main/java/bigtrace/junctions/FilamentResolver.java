@@ -58,6 +58,10 @@ public class FilamentResolver < T extends RealType< T > >
 	public boolean bTrust = true;
 	public double TRUST_DEG = 10;
 
+	/** turn limit (default 0, off): two of the entry and the arms are never paired when the turn between them, the angle between the
+	 * first's direction reversed (into the junction) and the second's (out of it), is above TURN_MAX_DEG **/
+	public double TURN_MAX_DEG = 0;
+
 	//------------------ connectivity
 	/** connectivity (default off): two of the entry and the arms can be paired only when a path joins them through the tube (within
 	 * R_TUBE + TUBE_TOL SDs of the stretch) without entering an empty voxel (saliency at most CONNECT_FRAC salRef; 0: exactly zero),
@@ -216,6 +220,14 @@ public class FilamentResolver < T extends RealType< T > >
 		L.add(new double [] {dc.p0[0], dc.p0[1], dc.p0[2], -dc.t0[0], -dc.t0[1], -dc.t0[2]});
 		L.addAll(dc.arms);
 		final ArmMatching m = new ArmMatching(L, ALONE_DEG);
+		if(TURN_MAX_DEG > 0)
+			for (int i = 0; i < L.size(); i++)
+				for (int j = i + 1; j < L.size(); j++)
+				{
+					final double [] a = L.get(i), b = L.get(j);
+					if(JunctionGeometry.ang(new double [] {-a[3], -a[4], -a[5]}, new double [] {b[3], b[4], b[5]}) > TURN_MAX_DEG)
+						m.allowed[i][j] = false;
+				}
 		TubeConnectivity< T > cn = null;
 		if(bConnect)
 		{
@@ -223,7 +235,7 @@ public class FilamentResolver < T extends RealType< T > >
 			dc.comp = cn.comp;
 			for (int i = 0; i < L.size(); i++)
 				for (int j = i + 1; j < L.size(); j++)
-					m.allowed[i][j] = cn.connected(i, j);
+					m.allowed[i][j] &= cn.connected(i, j);
 		}
 		tN = System.nanoTime();
 		dc.msConnect = (tN - tP) / 1e6;
