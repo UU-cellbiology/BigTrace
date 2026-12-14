@@ -25,6 +25,15 @@ Read it before working on one-click tracing; the findings documents below hold t
   https://claude.ai/artifact/EueF13411E1kEvUqQX54Xq
 - Earlier: One-click tracing: design review and simplification plan: https://claude.ai/artifact/DSuiLPNRKzr9RxH4fFfEQz ;
   single-filament findings: https://claude.ai/artifact/8Fs3nvnFtcemeH3bnZzpTL
+- Plan: gaps in one-click tracing (G0–G4, no findings yet; 2026-12-14): https://claude.ai/artifact/EAKpY2hnKTw4FHVmTPjL3c
+
+Local copies (Eugene's request, 2026-12-14): every document above is kept as markdown in
+`/home/eugene/Desktop/projects/BigTrace/claude/findings/` (one folder per document, `README.md` the index with revisions,
+`figures/` with the PNGs the text names). After changing a document, sync it: export each changed tab with the Claude Docs
+export tool (format markdown; results over ~80 KB land in the session's `tool-results/`, which the script also reads), then
+run `~/.venvs/bigtrace/bin/python analysis/findings_sync/extract_exports.py /home/eugene/Desktop/projects/BigTrace/claude/findings`
+(it takes the newest export of each document from the session transcripts). A new document gets a folder in the script's `DOCS`
+and `LINKS`.
 
 ## Units and conventions
 
