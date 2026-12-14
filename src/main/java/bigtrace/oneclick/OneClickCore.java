@@ -125,6 +125,8 @@ public class OneClickCore < T extends RealType< T > >
 	public int nMaxJunctions = 100;
 	/** the trigger is not used within this many SDs (tracing sigma, xy) of the start of a direction or of the end of a junction **/
 	public double dTriggerStartSD = 3.0;
+	/** as dTriggerStartSD, after the trace joined an arm or a bridge (its end is R_TUBE SDs from the junction); NaN: dTriggerStartSD **/
+	public double dTriggerStartJoinSD = Double.NaN;
 	/** the image border: a stall within this many SDs (PSF, per axis) of the border of the input is a stop at the border (BORDER),
 	 * not a junction, and the trigger is not used there **/
 	public double dBorderSD = 2.0;

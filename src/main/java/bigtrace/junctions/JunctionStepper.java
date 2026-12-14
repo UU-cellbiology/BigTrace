@@ -26,6 +26,8 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 	int nEmitted = 0;
 	/** the trigger counts from this point of the trace on (the start, or the end of a junction) **/
 	int iResume = 0;
+	/** the trigger is not used within this many SDs of iResume (OneClickCore.dTriggerStartSD, or dTriggerStartJoinSD after a join) **/
+	double dHoldSD = 3.0;
 	/** the direction ended at a junction **/
 	boolean bJunctionStop = false;
 	/** the stall at the current end was resolved already **/
@@ -57,6 +59,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		record();
 		nEmitted = 1;
 		iResume = 0;
+		dHoldSD = core.dTriggerStartSD;
 		bJunctionStop = false;
 		bStallDone = false;
 		bEnded = false;
@@ -98,7 +101,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 			}
 			bStallDone = false;
 			final int i = tr.last();
-			if(!tr.why.get(i).isEmpty() && tr.arc.get(i) - tr.arc.get(iResume) >= core.dTriggerStartSD * SD
+			if(!tr.why.get(i).isEmpty() && tr.arc.get(i) - tr.arc.get(iResume) >= dHoldSD * SD
 					&& core.decisions.size() < core.nMaxJunctions && !nearBorder(tr.grid.get(i)))
 			{
 				junction(i, tr.why.get(i));
@@ -362,6 +365,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		core.trigger.reset();
 		core.observeTrigger();
 		iResume = tr.last();
+		dHoldSD = core.dTriggerStartSD;
 	}
 
 	/** removes the points from index i on from the trace (and the traced points); the last point left is the current one, with its
@@ -437,6 +441,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		core.observeTrigger();
 		record();
 		iResume = tr.last();
+		dHoldSD = Double.isNaN(core.dTriggerStartJoinSD) ? core.dTriggerStartSD : core.dTriggerStartJoinSD;
 	}
 
 	/** the grid position x lies within dBorderSD SDs (PSF, per axis) of the border of the input (axes of one voxel do not count) **/

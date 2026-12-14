@@ -32,11 +32,11 @@ import net.imglib2.view.Views;
  * Options change the replay, to compare with the trace as logged: -junctions true|false, -saliency (the tracer before 2026-12-08:
  * saliency, mu1 power 1, two-sided tubeness for the connectivity), -noebackb, -salreftrail true|false (FilamentResolver.SAL_REF_TRAIL), -sepmax sd
  * (SEP_MAX_SD), -salfrac f (SAL_FRAC), -turnmax deg (TURN_MAX_DEG), -borderjunction true|false
- * (OneClickCore.bBorderJunction); without them as logged (lines before 2026-12-14 have none: false, 0, 0.5). -diag: the tracer's observe-only diagnostics
+ * (OneClickCore.bBorderJunction), -holdjoin sd|NaN (OneClickCore.dTriggerStartJoinSD); without them as logged (lines before 2026-12-14 have none: false, 0, 0.5). -diag: the tracer's observe-only diagnostics
  * (OneClickCore.bJoinDiag); the JSON then has the trigger signals along every followed stretch (sepSig: arc from the trigger in SDs,
  * mu1, A, brightness / its reference at the trigger, x, y, z; sepRow: the separation point) and every tube shell voxel with the arm
  * tests (shell: x, y, z, distance, saliency / salRef, line point, |cos| to the normal, near before; before: those points).
- * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-out dir] console.txt
+ * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-out dir] console.txt
  * Self test: OneClickReplay -selftest dir: synthetic stacks saved as TIF, traced as OneClickTrace does with its log lines (logLine)
  * in dir/console.txt, then replayed; every trace must MATCH. **/
 public class OneClickReplay
@@ -46,6 +46,7 @@ public class OneClickReplay
 	static boolean bSaliency = false, bNoEBackB = false, bPrint = false, bDiag = false;
 	static Boolean bSalRefTrail = null, bBorderJunction = null;
 	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
+	static String sHoldJoin = null;
 	/** margin of the projections around the trace, in tracing sigmas **/
 	static final double MIP_MARGIN_SD = 12;
 
@@ -67,6 +68,7 @@ public class OneClickReplay
 				case "-salfrac": dSalFrac = Double.parseDouble(args[++i]); break;
 				case "-turnmax": dTurnMax = Double.parseDouble(args[++i]); break;
 				case "-borderjunction": bBorderJunction = Boolean.parseBoolean(args[++i]); break;
+				case "-holdjoin": sHoldJoin = args[++i]; break;
 				case "-out": sOut = args[++i]; break;
 				case "-selftest": sLog = selfTest(args[++i]); break;
 				default: sLog = args[i];
@@ -74,7 +76,7 @@ public class OneClickReplay
 		}
 		if(sLog == null)
 		{
-			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-out dir] console.txt");
+			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-out dir] console.txt");
 			return;
 		}
 		if(sOut != null)
@@ -247,6 +249,7 @@ public class OneClickReplay
 		core.resolver.SAL_FRAC = m.containsKey("salfrac") ? Double.parseDouble(m.get("salfrac")) : 0.5;
 		core.resolver.TURN_MAX_DEG = m.containsKey("turnmax") ? Double.parseDouble(m.get("turnmax")) : 0;
 		core.bBorderJunction = m.containsKey("borderjunction") && Boolean.parseBoolean(m.get("borderjunction"));
+		core.dTriggerStartJoinSD = m.containsKey("holdjoin") ? Double.parseDouble(m.get("holdjoin")) : Double.NaN;
 		if(bSaliency)
 		{
 			core.dTubenessAlpha = Double.NaN;
@@ -265,7 +268,9 @@ public class OneClickReplay
 			core.resolver.TURN_MAX_DEG = dTurnMax;
 		if(bBorderJunction != null)
 			core.bBorderJunction = bBorderJunction;
-		final boolean bAsLogged = bJunctions == null && !bSaliency && !bNoEBackB && bSalRefTrail == null && Double.isNaN(dSepMax) && Double.isNaN(dSalFrac) && Double.isNaN(dTurnMax) && bBorderJunction == null;
+		if(sHoldJoin != null)
+			core.dTriggerStartJoinSD = Double.parseDouble(sHoldJoin);
+		final boolean bAsLogged = bJunctions == null && !bSaliency && !bNoEBackB && bSalRefTrail == null && Double.isNaN(dSepMax) && Double.isNaN(dSalFrac) && Double.isNaN(dTurnMax) && bBorderJunction == null && sHoldJoin == null;
 		if("true".equals(m.get("mask")))
 			System.out.println("trace " + n + ": traced with the ROI mask on; replayed without it");
 		core.bJoinDiag = bDiag;
