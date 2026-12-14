@@ -87,6 +87,15 @@ public class ResolverBench
 				case "-pathtie": dPathTie = Double.parseDouble(args[++i]); break;
 				case "-pathtiejoint": bPathTieJoint = true; break;
 				case "-pathlen": dPathLen = Double.parseDouble(args[++i]); break;
+				case "-salreftrail": bSalRefTrail = Boolean.parseBoolean(args[++i]); break;
+				case "-sepmax": dSepMax = Double.parseDouble(args[++i]); break;
+				case "-salfrac": dSalFrac = Double.parseDouble(args[++i]); break;
+				case "-turnmax": dTurnMax = Double.parseDouble(args[++i]); break;
+				case "-borderjunction": bBorderJunction = Boolean.parseBoolean(args[++i]); break;
+				case "-holdjoin": sHoldJoin = args[++i]; break;
+				case "-keeptoshell": bKeepToShell = Boolean.parseBoolean(args[++i]); break;
+				case "-headjoin": bHeadJoin = Boolean.parseBoolean(args[++i]); break;
+				case "-ebackstall": bEBackStall = Boolean.parseBoolean(args[++i]); break;
 				case "-ebackb": bEBackB = true; break;
 				case "-noebackb": bEBackB = false; break;
 				case "-mu1pow": MultiFilamentBench.dMu1Pow = Double.parseDouble(args[++i]); break;
@@ -218,6 +227,11 @@ public class ResolverBench
 	static boolean bPathTieJoint = false;
 	/** FilamentResolver.PATH_LEN_DEG (-pathlen deg) **/
 	static double dPathLen = Double.NaN;
+	/** options of 2026-12-14, applied after -preset (null / NaN: as set): -salreftrail b, -sepmax sd, -salfrac f, -turnmax deg,
+	 * -borderjunction b, -holdjoin sd|NaN, -keeptoshell b, -headjoin b, -ebackstall b (as OneClickReplay) **/
+	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null;
+	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
+	static String sHoldJoin = null;
 	/** the entry before the trigger point when mu1 fired (-eback, FilamentResolver.ENTRY_BACK_SD) **/
 	static double dEBack = 0;
 	static boolean bEBackHead = false;
@@ -259,6 +273,24 @@ public class ResolverBench
 			core.resolver.PATH_TIE_JOINT = true;
 		if(!Double.isNaN(dPathLen))
 			core.resolver.PATH_LEN_DEG = dPathLen;
+		if(bSalRefTrail != null)
+			core.resolver.SAL_REF_TRAIL = bSalRefTrail;
+		if(!Double.isNaN(dSepMax))
+			core.resolver.SEP_MAX_SD = dSepMax;
+		if(!Double.isNaN(dSalFrac))
+			core.resolver.SAL_FRAC = dSalFrac;
+		if(!Double.isNaN(dTurnMax))
+			core.resolver.TURN_MAX_DEG = dTurnMax;
+		if(bBorderJunction != null)
+			core.bBorderJunction = bBorderJunction;
+		if(sHoldJoin != null)
+			core.dTriggerStartJoinSD = Double.parseDouble(sHoldJoin);
+		if(bKeepToShell != null)
+			core.bKeepToShell = bKeepToShell;
+		if(bHeadJoin != null)
+			core.bHeadAfterJoin = bHeadJoin;
+		if(bEBackStall != null)
+			core.resolver.ENTRY_BACK_STALL = bEBackStall;
 		core.resolver.bArmPaths = bPaths;
 		core.bJoinDiag = bJoins;
 		if(!sDets.equals("all"))
