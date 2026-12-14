@@ -146,7 +146,7 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		core.decisions.add(dc);
 		if(core.bJoinDiag)
 			separationSignals(dc, iTrig, iS);
-		if(core.bBorderJunction && dc.pS != null && nearBorderPhys(dc.pS))
+		if(core.bBorderJunction && dc.pS != null && borderExit(dc.pS, dc.t0))
 		{
 			//junction at the border: stop at the first point of the stretch within the border band
 			dc.kind = JunctionDecision.Kind.STOP;
@@ -445,13 +445,25 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 		return nearBorderInput(core.field.toInput(x));
 	}
 
-	/** as nearBorder, for a physical position **/
-	boolean nearBorderPhys(final double [] x)
+	/** the physical position x lies within dBorderSD SDs of a face of the input and the heading t points out through that face, within
+	 * dBorderExitDeg of its outward normal **/
+	boolean borderExit(final double [] x, final double [] t)
 	{
-		final double [] p = new double[3];
-		for (int d = 0; d < 3; d++)
-			p[d] = x[d] / core.voxelSize[d];
-		return nearBorderInput(p);
+		final double tn = Math.sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]);
+		if(!(tn > 0))
+			return false;
+		final double c = Math.cos(Math.toRadians(core.dBorderExitDeg));
+		for (int d = 0; d < Math.min(3, core.input.numDimensions()); d++)
+		{
+			if(core.input.dimension(d) <= 1)
+				continue;
+			final double p = x[d] / core.voxelSize[d], band = core.dBorderSD * core.sigma[d];
+			if(p - core.input.min(d) <= band && -t[d] / tn >= c)
+				return true;
+			if(core.input.max(d) - p <= band && t[d] / tn >= c)
+				return true;
+		}
+		return false;
 	}
 
 	/** as nearBorder, for a position in input voxels **/

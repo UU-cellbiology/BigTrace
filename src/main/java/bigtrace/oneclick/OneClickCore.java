@@ -128,9 +128,11 @@ public class OneClickCore < T extends RealType< T > >
 	/** the image border: a stall within this many SDs (PSF, per axis) of the border of the input is a stop at the border (BORDER),
 	 * not a junction, and the trigger is not used there **/
 	public double dBorderSD = 2.0;
-	/** junctions at the border (default false): when the separation point of a junction lies within dBorderSD of the border, the
-	 * decision is a stop at the border (BORDER): the trace keeps its points up to the first one within dBorderSD of the border **/
+	/** junctions at the border (default false): when the separation point of a junction lies within dBorderSD of a face of the
+	 * input and the entry's heading points out through that face (within dBorderExitDeg of its outward normal), the decision is a stop
+	 * at the border (BORDER): the trace keeps its points up to the first one within dBorderSD of the border **/
 	public boolean bBorderJunction = false;
+	public double dBorderExitDeg = 45;
 
 	/** diagnostics of the joins (JunctionDecision.join*, step*), observe-only: the traces are unchanged **/
 	public boolean bJoinDiag = false;
