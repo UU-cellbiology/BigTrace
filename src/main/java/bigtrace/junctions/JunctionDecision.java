@@ -103,4 +103,10 @@ public class JunctionDecision
 	 * separation point is the row sepRow **/
 	public final List<double[]> sepSig = new ArrayList<>();
 	public int sepRow = -1;
+
+	/** every voxel on the tube's shell (distance within TUBE_TOL of R_TUBE) as the arm search tested it: {x, y, z (voxel, physical),
+	 * distance (SDs), saliency / salRef, line point (1/0), |cos| of the line direction to the outward normal (NaN without a line point),
+	 * near the points of before (1/0, NaN without a line point)}; the 'before' points themselves in shellBefore **/
+	public final List<double[]> shellDiag = new ArrayList<>();
+	public final List<double[]> shellBefore = new ArrayList<>();
 }

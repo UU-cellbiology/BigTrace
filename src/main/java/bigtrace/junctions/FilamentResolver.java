@@ -374,7 +374,9 @@ public class FilamentResolver < T extends RealType< T > >
 	{
 		final List<double[]> before = new ArrayList<>(pts.subList(0, dc.iT));
 		before.addAll(behind);
-		final List<double[]> all = search.tube(f, stretch, before, dc.salRef);
+		if(core.bJoinDiag)
+			dc.shellBefore.addAll(before);
+		final List<double[]> all = search.tube(f, stretch, before, dc.salRef, core.bJoinDiag ? dc.shellDiag : null);
 		for (int k = 0; k < all.size() && k < MAX_ARMS; k++)
 			dc.arms.add(all.get(k));
 		for (int k = 0; k < dc.arms.size() && dc.stepperArm < 0; k++)

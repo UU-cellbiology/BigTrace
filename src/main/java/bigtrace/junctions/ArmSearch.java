@@ -26,6 +26,13 @@ class ArmSearch < T extends RealType< T > >
 	 * saliency}, most salient first **/
 	List<double[]> tube(final MovingBoxLineField< T > f, final List<double[]> stretch, final List<double[]> before, final double salRef)
 	{
+		return tube(f, stretch, before, salRef, null);
+	}
+
+	/** tube; with diag not null, every shell voxel and the result of each test to diag (JunctionDecision.shellDiag), observe-only **/
+	List<double[]> tube(final MovingBoxLineField< T > f, final List<double[]> stretch, final List<double[]> before, final double salRef,
+			final List<double[]> diag)
+	{
 		final double [] lo = new double[3], hi = new double[3];
 		img.bounds(stretch, r.R_TUBE + 1, lo, hi);
 		final long [] vMin = new long[3], vMax = new long[3];
@@ -53,6 +60,20 @@ class ArmSearch < T extends RealType< T > >
 					if(Math.abs(dn - r.R_TUBE) > r.TUBE_TOL)
 						continue;
 					final double s0 = f.saliencyAtVoxel(v);
+					if(diag != null)
+					{
+						//all tests, whatever fails first
+						final boolean bLine = img.walker.linePoint(v, lp);
+						double csD = Double.NaN, nearD = Double.NaN;
+						if(bLine)
+						{
+							final double [] rr = {x[0] - nearest[0], x[1] - nearest[1], x[2] - nearest[2]};
+							final double rn = Math.sqrt(rr[0] * rr[0] + rr[1] * rr[1] + rr[2] * rr[2]);
+							csD = Math.abs((lp.t[0] * rr[0] + lp.t[1] * rr[1] + lp.t[2] * rr[2]) / rn);
+							nearD = near(before, img.phys(f, lp.x), r.BEFORE_SD) ? 1 : 0;
+						}
+						diag.add(new double [] {x[0], x[1], x[2], dn, s0 / salRef, bLine ? 1 : 0, csD, nearD});
+					}
 					if(!(s0 >= r.SAL_FRAC * salRef))
 						continue;
 					if(!img.walker.linePoint(v, lp))
