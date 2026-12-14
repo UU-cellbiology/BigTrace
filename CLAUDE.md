@@ -115,8 +115,17 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   trace drifted onto the other filament. Without the hold-off the next decision sees both (own filament 2 deg from the heading):
   semi-auto covered 36 -> 65 %, trace on it 44 -> 92 %; example 001 unchanged. Logged as `holdjoin`. Diagnostics:
   `OneClickCore.traceSignals()` (mu1, A, ic, icRef, fired per trace point), in the `OneClickReplay` JSON as `sig`.
-  Open (not analysed): example 002 near (200, 490) the trace turns onto another filament; mu1/A/B fire 7-14 SDs after the KEEP
-  junction 8 without a decision.
+- Keep to the shell, in the user preset from 2026-12-14 (Eugene's decision, ExM example 002; synthetic set NOT measured):
+  `OneClickCore.bKeepToShell`: after a KEEP whose stepper left the junction, its points are kept only up to the first one farther
+  than R_TUBE from the stretch (`JunctionStepper.shellCrossing`) and the trigger starts again there with the after-join hold-off
+  (0); before, the points out to R_TUBE + STEPPER_SD + 1 SDs were kept and then held 3 SDs, unchecked. Why: example 002 junction 8
+  (KEEP, stretch 1.7 SDs) had its arm on a crossing at (200, 490); the kept, unchecked stretch ran 21.8 SDs of trace past the
+  separation point, the trigger fired at 24 points in it (mu1 to 0.6, B to 2.1) and the trace left along the crossing filament.
+  With it: semi-auto covered 65 -> 87 %, trace on it 92 -> 90 %, decisions 3+7 -> 4+13, decision time 1.0 -> 2.3 s; example 001
+  100 % covered either way (501 instead of 512 points in direction 1), 1.6 -> 1.9 s. Logged as `keeptoshell`. Figures:
+  `analysis/oneclick/d1/exm_zoom.py` (one decision), `exm_runs.py` (whole trace, several runs).
+  Open (not analysed): example 002 direction 2 between x 132 and 77 runs up to 10 SDs from the semi-auto trace for 72 points
+  (close in xy, so mostly in z).
 - ImageJ time-lapses (fixed 2026-12-14): imglib2's `PlanarRandomAccess.move(long[])` / `move(Localizable)` (all versions 5.5-8.0.0
   checked) add the z distance to every higher dimension too, so on a time (or channel) slice of a planar ImageJ image a move in z
   also moves in time. imglib2's `LineConvolution` starts every line with such a move and, when box + kernel lie inside the image,

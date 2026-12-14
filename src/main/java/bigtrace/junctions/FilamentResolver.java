@@ -145,6 +145,8 @@ public class FilamentResolver < T extends RealType< T > >
 		core.bBorderJunction = true;
 		//from 2026-12-14 (ExM example 002): the trigger is used right after a join (the arm is R_TUBE SDs from the junction)
 		core.dTriggerStartJoinSD = 0;
+		//from 2026-12-14 (ExM example 002): after a KEEP the stepper's points only up to the tube's shell, the trigger on from there
+		core.bKeepToShell = true;
 	}
 
 	final OneClickCore< T > core;
