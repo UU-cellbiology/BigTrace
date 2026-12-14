@@ -135,6 +135,18 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   `analysis/oneclick/d1/exm_zoom.py` (one decision), `exm_runs.py` (whole trace, several runs).
   Open (not analysed): example 002 direction 2 between x 132 and 77 runs up to 10 SDs from the semi-auto trace for 72 points
   (close in xy, so mostly in z).
+- Follow to the next junction, in the user preset from 2026-12-14 (Eugene's decision, from the joining bundles): `SEP_MAX_SD` = 0 and
+  `FilamentResolver.SEP_NEXT_JUNCTION` (the follow to the separation point ends where mu1 or A fires again after `SEP_NEXT_GAP_SD`
+  = 2 SDs of trace without either; the separation point is the start of the quiet run under way). Replaces the 8 SD follow limit,
+  which ended inside long merged stretches: shallow crossings (15 deg, xy) 93.8 % right before the 2026-12-14 additions, 72.9 with
+  them, 89.6 with this; joining bundles stopped mid-overlap (MASKED, both arms on the other filament). Full synthetic set (2195
+  probes, `d1/synth/today` vs `d1/synth/next`): multi right SNR 0 57.0 -> 58.8 %, SNR 3 52.9 -> 53.5 %, 37 better / 15 worse,
+  wrong trace 4.99 -> 5.25 SDs, decision time 216 -> 254 ms; joining bundles 15 stopped -> through, 52 stopped -> going straight
+  on along the other filament (scored turned; ambiguous in the image, `d1/synth_xlosses_fig.py bundles ...`); losses mainly
+  bending crossings. Real examples (preset, `d1/exm00*/pre_limit` vs `pre_next`), semi-auto covered: 001 100 -> 100 %, 002 87 -> 87 %,
+  003 73 -> 100 % (on the reference 87 -> 100 %). Also added, off and not in the preset: `SEP_EXTEND` n (when the limit ended
+  the follow and the margin is below 10 deg, follow on and decide again). Logged as `sepnext`, `sepextend` (lines without them:
+  off); ResolverBench/OneClickReplay `-sepmax 8 -sepnext false` = the preset before.
 - ImageJ time-lapses (fixed 2026-12-14): imglib2's `PlanarRandomAccess.move(long[])` / `move(Localizable)` (all versions 5.5-8.0.0
   checked) add the z distance to every higher dimension too, so on a time (or channel) slice of a planar ImageJ image a move in z
   also moves in time. imglib2's `LineConvolution` starts every line with such a move and, when box + kernel lie inside the image,

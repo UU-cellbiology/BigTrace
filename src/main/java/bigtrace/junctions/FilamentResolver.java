@@ -170,6 +170,9 @@ public class FilamentResolver < T extends RealType< T > >
 		core.dTriggerStartJoinSD = 0;
 		//from 2026-12-14 (ExM example 002): after a KEEP the stepper's points only up to the tube's shell, the trigger on from there
 		core.bKeepToShell = true;
+		//from 2026-12-14 (joining bundles, shallow crossings): the follow ends at the next junction instead of after SEP_MAX_SD SDs
+		SEP_MAX_SD = 0;
+		SEP_NEXT_JUNCTION = true;
 	}
 
 	final OneClickCore< T > core;
