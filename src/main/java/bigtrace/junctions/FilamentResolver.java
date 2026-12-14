@@ -143,6 +143,8 @@ public class FilamentResolver < T extends RealType< T > >
 		SAL_FRAC = 0.25;
 		//from 2026-12-14 (ExM example 002): a junction at the border with the entry heading out of the image stops there
 		core.bBorderJunction = true;
+		//from 2026-12-14 (ExM example 002): the trigger is used right after a join (the arm is R_TUBE SDs from the junction)
+		core.dTriggerStartJoinSD = 0;
 	}
 
 	final OneClickCore< T > core;

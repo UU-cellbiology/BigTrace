@@ -108,6 +108,15 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   Also added, off and not in the preset: `FilamentResolver.TURN_MAX_DEG` (no pairing when the turn between two directions,
   angle(-d_a, d_b), exceeds it; at 90 on example 002 the stepper then followed the border filament instead; logged `turnmax`).
   Debug output numbers junctions per click: "junction N (direction d, k)" (`OneClickTrace.label`, also `OneClickReplay -print`).
+- No trigger hold-off after a join, in the user preset from 2026-12-14 (Eugene's decision, ExM example 002; synthetic set NOT
+  measured): `OneClickCore.dTriggerStartJoinSD` = 0 (NaN = `dTriggerStartSD`, 3; the hold-off after KEEP and at the start of a
+  direction stays 3 SDs). Why: at example 002 junction 5 two filaments split on the tube's shell (crossing it 0.98 SDs apart, one
+  merged arm, its direction between the two); mu1 fired 0.5-2.8 SDs after the join (min 0.83) but within the hold-off, and the
+  trace drifted onto the other filament. Without the hold-off the next decision sees both (own filament 2 deg from the heading):
+  semi-auto covered 36 -> 65 %, trace on it 44 -> 92 %; example 001 unchanged. Logged as `holdjoin`. Diagnostics:
+  `OneClickCore.traceSignals()` (mu1, A, ic, icRef, fired per trace point), in the `OneClickReplay` JSON as `sig`.
+  Open (not analysed): example 002 near (200, 490) the trace turns onto another filament; mu1/A/B fire 7-14 SDs after the KEEP
+  junction 8 without a decision.
 - ImageJ time-lapses (fixed 2026-12-14): imglib2's `PlanarRandomAccess.move(long[])` / `move(Localizable)` (all versions 5.5-8.0.0
   checked) add the z distance to every higher dimension too, so on a time (or channel) slice of a planar ImageJ image a move in z
   also moves in time. imglib2's `LineConvolution` starts every line with such a move and, when box + kernel lie inside the image,
