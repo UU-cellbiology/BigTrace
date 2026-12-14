@@ -250,6 +250,12 @@ public class JunctionStepper < T extends net.imglib2.type.numeric.RealType< T > 
 					iS = iq;
 					break;
 				}
+				//the follow limit (SEP_MAX_SD): the point reached, or the start of the quiet run under way
+				if(core.resolver.SEP_MAX_SD > 0 && tr.arc.get(k) - tr.arc.get(iTrig) >= core.resolver.SEP_MAX_SD * SD)
+				{
+					iS = iq >= 0 ? iq : k;
+					break;
+				}
 				final double [] g = tr.sig.get(k);
 				final boolean bQuiet = !(g[0] < trigger.MU1_MAX) && !(g[1] > trigger.A_MIN) && !(g[2] / refT > trigger.B_MIN);
 				if(!bQuiet)

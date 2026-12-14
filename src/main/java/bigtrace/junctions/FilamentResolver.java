@@ -42,6 +42,13 @@ public class FilamentResolver < T extends RealType< T > >
 	public int MAX_ARMS = 6;
 	/** the median saliency of the trace over this many points before the entry (and the entry) is the reference **/
 	public int SAL_REF_POINTS = 10;
+	/** saliency reference from the trace behind the entry (default false): when A or mu1 fired, the reference points (saliency
+	 * reference, connectivity's reference) are the trace points SAL_REF_FROM_SD to SAL_REF_TO_SD SDs of trace before the entry, as B's
+	 * trailing brightness reference (FilamentTrigger.REF_FROM_SD, REF_TO_SD), instead of the SAL_REF_POINTS points up to the entry;
+	 * the SAL_REF_POINTS points when the trace before the entry is shorter than SAL_REF_FROM_SD + 1 SDs **/
+	public boolean SAL_REF_TRAIL = false;
+	public double SAL_REF_FROM_SD = 4;
+	public double SAL_REF_TO_SD = 12;
 	/** the stepper left by an arm if its trace beyond the separation point comes within this of it **/
 	public double STEPPER_SD = 2;
 
@@ -75,6 +82,10 @@ public class FilamentResolver < T extends RealType< T > >
 	 * line to the point SEP_EXT_SD SDs from the entry along its heading, which becomes the separation point (unless the stop is
 	 * already as far from the entry); 0: off, the stretch ends where the stepper stopped **/
 	public double SEP_EXT_SD = 0;
+	/** the follow to the separation point ends this many SDs of trace after the trigger if no separation point was found by then (the
+	 * point reached, or the start of a quiet run under way, is the separation point); 0: off, the follow goes on until the stepper
+	 * stops (JunctionStepper.followToSeparation) **/
+	public double SEP_MAX_SD = 0;
 
 	//------------------ entry
 	/** when mu1 is among the signals that fired (the orientation field is distorted there), the entry is taken this many SDs of trace
@@ -178,7 +189,8 @@ public class FilamentResolver < T extends RealType< T > >
 			extendStretch(dc, stretch);
 		for (final double [] q : stretch)
 			dc.stretch.add(q.clone());
-		final MovingBoxLineField< T > fj = junctionField(pts, stretch, iT);
+		final int [] ref = refRange(pts, iT, why);
+		final MovingBoxLineField< T > fj = junctionField(pts, stretch, ref);
 		long tN = System.nanoTime();
 		dc.msField = (tN - tP) / 1e6;
 		tP = tN;
@@ -189,7 +201,7 @@ public class FilamentResolver < T extends RealType< T > >
 			return dc;
 		}
 		dc.fieldVoxels = fj.box.dims[0] * fj.box.dims[1] * fj.box.dims[2];
-		dc.salRef = saliencyReference(fj, pts, iT);
+		dc.salRef = saliencyReference(fj, pts, ref);
 		findArms(dc, fj, pts, stretch);
 		tN = System.nanoTime();
 		dc.msArms = (tN - tP) / 1e6;
@@ -203,7 +215,7 @@ public class FilamentResolver < T extends RealType< T > >
 		TubeConnectivity< T > cn = null;
 		if(bConnect)
 		{
-			cn = new TubeConnectivity<>(this, fj, stretch, dc.salRef, pts.subList(Math.max(0, iT - SAL_REF_POINTS), iT + 1), L);
+			cn = new TubeConnectivity<>(this, fj, stretch, dc.salRef, pts.subList(ref[0], ref[1] + 1), L);
 			dc.comp = cn.comp;
 			for (int i = 0; i < L.size(); i++)
 				for (int j = i + 1; j < L.size(); j++)
@@ -309,11 +321,11 @@ public class FilamentResolver < T extends RealType< T > >
 
 	/** the field over the junction: the tube around the stretch (R_TUBE + 1 SDs) and the points of the saliency reference before the
 	 * entry iT; null if it is outside of the image **/
-	MovingBoxLineField< T > junctionField(final List<double[]> pts, final List<double[]> stretch, final int iT)
+	MovingBoxLineField< T > junctionField(final List<double[]> pts, final List<double[]> stretch, final int [] ref)
 	{
 		final double [] lo = new double[3], hi = new double[3];
 		fields.bounds(stretch, R_TUBE + 1, lo, hi);
-		for (int i = Math.max(0, iT - SAL_REF_POINTS); i <= iT; i++)
+		for (int i = ref[0]; i <= ref[1]; i++)
 			for (int d = 0; d < 3; d++)
 			{
 				lo[d] = Math.min(lo[d], pts.get(i)[d] - core.voxelSize[d]);
@@ -357,15 +369,43 @@ public class FilamentResolver < T extends RealType< T > >
 				}
 	}
 
-	/** the median saliency of the trace over SAL_REF_POINTS points before the entry iT and the entry **/
-	double saliencyReference(final MovingBoxLineField< T > f, final List<double[]> pts, final int iT)
+	/** the median saliency of the trace at the reference points ref (refRange) **/
+	double saliencyReference(final MovingBoxLineField< T > f, final List<double[]> pts, final int [] ref)
 	{
-		final int i0 = Math.max(0, iT - SAL_REF_POINTS);
-		final double [] sl = new double[iT - i0 + 1];
-		for (int i = i0, k = 0; i <= iT; i++, k++)
+		final double [] sl = new double[ref[1] - ref[0] + 1];
+		for (int i = ref[0], k = 0; i <= ref[1]; i++, k++)
 			sl[k] = f.saliencyAtVoxel(fields.gridVoxel(pts.get(i)));
 		Arrays.sort(sl);
 		return sl[sl.length / 2];
+	}
+
+	/** the reference points of a decision at the entry iT, first and last index: the SAL_REF_POINTS points before the entry and the
+	 * entry; with SAL_REF_TRAIL, when A or mu1 fired (why), the points SAL_REF_FROM_SD to SAL_REF_TO_SD SDs of trace before the entry **/
+	int [] refRange(final List<double[]> pts, final int iT, final String why)
+	{
+		final int [] def = {Math.max(0, iT - SAL_REF_POINTS), iT};
+		if(!SAL_REF_TRAIL || why == null)
+			return def;
+		boolean bAM = false;
+		for (final String w : why.split("\\+"))
+			bAM |= w.equals("A") || w.equals("mu1");
+		if(!bAM)
+			return def;
+		double back = 0;
+		int i1 = -1, i0 = -1;
+		for (int i = iT; i > 0; i--)
+		{
+			back += nd(pts.get(i), pts.get(i - 1));
+			if(back >= SAL_REF_FROM_SD && i1 < 0)
+				i1 = i - 1;
+			if(back <= SAL_REF_TO_SD)
+				i0 = i - 1;
+			else
+				break;
+		}
+		if(i1 < 0 || back < SAL_REF_FROM_SD + 1 || i0 > i1)
+			return def;
+		return new int [] {i0, i1};
 	}
 
 	/** the arms (at most MAX_ARMS, most salient) and the one the stepper left by (its points beyond the separation point come within
