@@ -39,15 +39,16 @@ import net.imglib2.view.Views;
  * -pathtiejoint true|false (PATH_TIE_JOINT), -pathlen deg (PATH_LEN_DEG); without them as logged (lines before 2026-12-14 have none: false, 0, 0.5). -diag: the tracer's observe-only diagnostics
  * (OneClickCore.bJoinDiag); the JSON then has the trigger signals along every followed stretch (sepSig: arc from the trigger in SDs,
  * mu1, A, brightness / its reference at the trigger, x, y, z; sepRow: the separation point) and every tube shell voxel with the arm
- * tests (shell: x, y, z, distance, saliency / salRef, line point, |cos| to the normal, near before; before: those points).
- * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt
+ * tests (shell: x, y, z, distance, saliency / salRef, line point, |cos| to the normal, near before; before: those points). -field: the
+ * resolver's field over every junction (FilamentResolver.bKeepField) in the JSON as field (box, connectivity measure, reference, saliency, distance).
+ * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-field] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt
  * Self test: OneClickReplay -selftest dir: synthetic stacks saved as TIF, traced as OneClickTrace does with its log lines (logLine)
  * in dir/console.txt, then replayed; every trace must MATCH. **/
 public class OneClickReplay
 {
 	static String sImage = null, sOut = null;
 	static Boolean bJunctions = null;
-	static boolean bSaliency = false, bNoEBackB = false, bPrint = false, bDiag = false, bPaths = false;
+	static boolean bSaliency = false, bNoEBackB = false, bPrint = false, bDiag = false, bPaths = false, bField = false;
 	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null, bSepNext = null;
 	static int nSepExtend = -1;
 	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
@@ -72,6 +73,7 @@ public class OneClickReplay
 				case "-print": bPrint = true; break;
 				case "-diag": bDiag = true; break;
 				case "-paths": bPaths = true; break;
+				case "-field": bField = true; break;
 				case "-salreftrail": bSalRefTrail = Boolean.parseBoolean(args[++i]); break;
 				case "-sepmax": dSepMax = Double.parseDouble(args[++i]); break;
 				case "-salfrac": dSalFrac = Double.parseDouble(args[++i]); break;
@@ -94,7 +96,7 @@ public class OneClickReplay
 		}
 		if(sLog == null)
 		{
-			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt");
+			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-field] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt");
 			return;
 		}
 		if(sOut != null)
@@ -321,6 +323,7 @@ public class OneClickReplay
 			System.out.println("trace " + n + ": traced with the ROI mask on; replayed without it");
 		core.bJoinDiag = bDiag;
 		core.resolver.bArmPaths = bPaths;
+		core.resolver.bKeepField = bField;
 		core.init();
 		core.setInput(input);
 		core.clearTrace();
@@ -434,6 +437,21 @@ public class OneClickReplay
 					sb.append(",\"shell\":").append(ResolverExamples.pts(dc.shellDiag, 8)).append(",\"before\":").append(ResolverExamples.pts(dc.shellBefore, 3))
 						.append(String.format(Locale.US, ",\"salRef\":%.4f}", dc.salRef));
 				}
+				if(dc.fieldMeasure != null)
+				{
+					//-field: the resolver's field over the junction (box on the trace's grid, the connectivity's measure, its reference and
+					//threshold fraction, the distance to the stretch in SDs)
+					sb.setLength(sb.length() - 1);
+					sb.append(String.format(Locale.US, ",\"field\":{\"min\":%s,\"dims\":%s,\"ds\":%s,\"ref\":%.5g,\"frac\":%.3f,\"tube\":%.3f,\"name\":\"%s\",\"m\":",
+							java.util.Arrays.toString(dc.fieldMin), java.util.Arrays.toString(dc.fieldDims), java.util.Arrays.toString(dc.fieldDs),
+							dc.fieldMeasureRef, dc.fieldConnectFrac, dc.fieldTubeSD, dc.fieldMeasureName));
+					floats(sb, dc.fieldMeasure);
+					sb.append(",\"sal\":");
+					floats(sb, dc.fieldSal);
+					sb.append(",\"dist\":");
+					floats(sb, dc.fieldDist);
+					sb.append("}}");
+				}
 			}
 			sb.append("]}");
 		}
@@ -478,5 +496,12 @@ public class OneClickReplay
 		{
 			w.println(sb);
 		}
+	}
+	static void floats(final StringBuilder sb, final float [] a)
+	{
+		sb.append('[');
+		for (int i = 0; i < a.length; i++)
+			sb.append(i > 0 ? "," : "").append(String.format(Locale.US, "%.4g", a[i]));
+		sb.append(']');
 	}
 }
