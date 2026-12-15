@@ -187,6 +187,9 @@ public class FilamentResolver < T extends RealType< T > >
 		PATH_LEN_DEG = 90;
 		ENTRY_BACK_STALL = true;
 		core.bMaskedStall = true;
+		//from 2026-12-15 (ExM example 004): B and stalls take the lower of the trailing and the local reference
+		SAL_REF_TRAIL_ALL = true;
+		SAL_REF_COMBINE = 1;
 	}
 
 	final OneClickCore< T > core;

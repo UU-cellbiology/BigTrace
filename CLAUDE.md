@@ -158,6 +158,18 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   66.9 -> 68.3 %, 28 better / 19 worse, wrong trace 5.25 -> 5.05 SDs; the 15 joining bundles the next junction brought through turn
   again (straight on along the other filament). ResolverBench `-preset` now includes them; the preset without them: `-pathtie 0
   -pathlen 0 -ebackstall false -maskedstall false`.
+- Lower reference at B and stalls, in the user preset from 2026-12-15 (Eugene's decision, ExM example 004): `FilamentResolver.SAL_REF_TRAIL_ALL`
+  (the trailing reference, 4-12 SDs before the entry, for B and stalls too) with `SAL_REF_COMBINE` 1 (at B and stalls the lower of the
+  trailing reference and the local one, the 10 points up to the entry; 2 = their mean; A and mu1 keep the trailing one), for the saliency
+  reference and the connectivity's. Why: example 004 junction 2 stalled inside a bright crossing; the local Sato reference there was 18.8
+  against 4.5 along the filament, so the dim continuation (connected only up to 0.14 x the local reference) failed the 0.2 threshold and
+  the trace turned onto the crossing filament. The trailing reference alone fixes 004 but breaks stalls in dim stretches (001 j9, 003 j6:
+  trailing 1.4-1.5 x local, all arms not connected; synthetic 1 better / 16 worse, mostly gaps). Real examples (`d1/exm00*/now` vs `comb1`),
+  reference covered: 001 100 -> 100 %, 002 97 -> 97 %, 003 100 -> 100 %, 004 44 -> 98 % (trace on it 29 -> 97 %); the mean (`comb2`) the
+  same, with less room at 001 j9 and 004 j2. Synthetic set (`d1/synth/preset` vs `lower`): no outcome changed (145 first decisions by B or
+  a stall, 5 of them stalls; the set has few stalls). Logged as `salreftrailall`, `salrefcombine` (lines without them: off; old logs of
+  001-004 still MATCH). `OneClickReplay -field` writes the resolver's field per junction into the JSON (`d1/exm004_j2.py`). The preset
+  without it: `-salreftrailall false -salrefcombine 0`.
 - ImageJ time-lapses (fixed 2026-12-14): imglib2's `PlanarRandomAccess.move(long[])` / `move(Localizable)` (all versions 5.5-8.0.0
   checked) add the z distance to every higher dimension too, so on a time (or channel) slice of a planar ImageJ image a move in z
   also moves in time. imglib2's `LineConvolution` starts every line with such a move and, when box + kernel lie inside the image,

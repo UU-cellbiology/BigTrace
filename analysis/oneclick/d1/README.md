@@ -23,3 +23,6 @@ Example 004 (2026-12-15): junction 2 (direction 1, a stall where the traced fila
 filament (arm 0) instead of the semi-auto filament (arm 1, not connected). `exm004/field` is the replay with `-diag -paths -field`
 (the resolver's field per junction in the JSON); `exm004_j2.py` draws the junction and the connectivity's measure along the semi-auto
 trace (`exm004/d1_exm004_j2.png`).
+Junction 2 is resolved by taking the lower of the trailing and the local reference at B and stalls (user preset from 2026-12-15;
+`exm00*/now` = the preset before, `trailall` the trailing reference alone, `comb1` the lower, `comb2` the mean; synthetic `synth/preset`,
+`trailall`, `lower`).
