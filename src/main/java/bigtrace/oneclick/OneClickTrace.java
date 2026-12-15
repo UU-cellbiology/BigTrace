@@ -279,6 +279,8 @@ public class OneClickTrace < T extends RealType< T > & NativeType< T > > extends
 		sb.append("; mu1pow=").append(String.format(L, "%.4f", core.trigger.MU1_POWER));
 		sb.append("; ebackb=").append(core.resolver.ENTRY_BACK_B);
 		sb.append("; salreftrail=").append(core.resolver.SAL_REF_TRAIL);
+		sb.append("; salreftrailall=").append(core.resolver.SAL_REF_TRAIL_ALL);
+		sb.append("; salrefcombine=").append(core.resolver.SAL_REF_COMBINE);
 		sb.append("; sepmax=").append(String.format(L, "%.4f", core.resolver.SEP_MAX_SD));
 		sb.append("; salfrac=").append(String.format(L, "%.4f", core.resolver.SAL_FRAC));
 		sb.append("; turnmax=").append(String.format(L, "%.4f", core.resolver.TURN_MAX_DEG));

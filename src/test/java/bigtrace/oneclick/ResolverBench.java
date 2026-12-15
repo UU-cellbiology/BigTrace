@@ -232,9 +232,10 @@ public class ResolverBench
 	static Boolean bPathTieJoint = null;
 	/** FilamentResolver.PATH_LEN_DEG (-pathlen deg) **/
 	static double dPathLen = Double.NaN;
-	/** options of 2026-12-14, applied after -preset (null / NaN: as set): -salreftrail b, -sepmax sd, -salfrac f, -turnmax deg,
+	/** options of 2026-12-14, applied after -preset (null / NaN: as set): -salreftrail b, -salreftrailall b, -salrefcombine n, -sepmax sd, -salfrac f, -turnmax deg,
 	 * -borderjunction b, -holdjoin sd|NaN, -keeptoshell b, -headjoin b, -ebackstall b (as OneClickReplay) **/
-	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null, bSepNext = null;
+	static int nSalRefCombine = -1;
+	static Boolean bSalRefTrail = null, bSalRefTrailAll = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null, bSepNext = null;
 	static int nSepExtend = -1;
 	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
 	static String sHoldJoin = null;
@@ -246,7 +247,7 @@ public class ResolverBench
 	/** FilamentResolver.ENTRY_BACK_B after the preset (null: as the code, on in the preset only; -ebackb on, -noebackb off) **/
 	static Boolean bEBackB = null;
 
-	/** the options of 2026-12-14 (-salreftrail b, -sepmax sd, -salfrac f, -turnmax deg, -borderjunction b, -holdjoin sd|NaN, -keeptoshell b,
+	/** the options of 2026-12-14 (-salreftrail b, -salreftrailall b, -salrefcombine n, -sepmax sd, -salfrac f, -turnmax deg, -borderjunction b, -holdjoin sd|NaN, -keeptoshell b,
 	 * -headjoin b, -ebackstall b, -maskedstall b, -sepnext b, -sepextend n, -pathtie deg, -pathtiejoint [b], -pathlen deg): parses the one at args[i] into the fields; returns the index of its value, or -1 if
 	 * args[i] is not one of them (also used by ResolverExamples) **/
 	static int parseDayOption(final String [] args, final int i)
@@ -254,6 +255,8 @@ public class ResolverBench
 		switch (args[i])
 		{
 			case "-salreftrail": bSalRefTrail = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-salreftrailall": bSalRefTrailAll = Boolean.parseBoolean(args[i + 1]); return i + 1;
+			case "-salrefcombine": nSalRefCombine = Integer.parseInt(args[i + 1]); return i + 1;
 			case "-sepmax": dSepMax = Double.parseDouble(args[i + 1]); return i + 1;
 			case "-salfrac": dSalFrac = Double.parseDouble(args[i + 1]); return i + 1;
 			case "-turnmax": dTurnMax = Double.parseDouble(args[i + 1]); return i + 1;
@@ -285,6 +288,10 @@ public class ResolverBench
 	{
 		if(bSalRefTrail != null)
 			core.resolver.SAL_REF_TRAIL = bSalRefTrail;
+		if(bSalRefTrailAll != null)
+			core.resolver.SAL_REF_TRAIL_ALL = bSalRefTrailAll;
+		if(nSalRefCombine >= 0)
+			core.resolver.SAL_REF_COMBINE = nSalRefCombine;
 		if(!Double.isNaN(dSepMax))
 			core.resolver.SEP_MAX_SD = dSepMax;
 		if(!Double.isNaN(dSalFrac))

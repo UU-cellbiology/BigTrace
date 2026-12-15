@@ -47,6 +47,13 @@ public class FilamentResolver < T extends RealType< T > >
 	 * trailing brightness reference (FilamentTrigger.REF_FROM_SD, REF_TO_SD), instead of the SAL_REF_POINTS points up to the entry;
 	 * the SAL_REF_POINTS points when the trace before the entry is shorter than SAL_REF_FROM_SD + 1 SDs **/
 	public boolean SAL_REF_TRAIL = false;
+	/** with SAL_REF_TRAIL, the trailing reference for every trigger (B and stalls too), not only when A or mu1 fired (default false;
+	 * 2026-12-15, ExM example 004: a stall inside a bright crossing took its reference there and the dim continuation was not connected) **/
+	public boolean SAL_REF_TRAIL_ALL = false;
+	/** with SAL_REF_TRAIL_ALL, how B and stalls combine the trailing reference with the reference of the SAL_REF_POINTS points up to the
+	 * entry (saliency reference and connectivity's reference each): 0 the trailing one, 1 the lower of the two, 2 their mean (2026-12-15,
+	 * ExM examples: a stall in a bright crossing needs the trailing one, a stall in a dim stretch the local one) **/
+	public int SAL_REF_COMBINE = 0;
 	public double SAL_REF_FROM_SD = 4;
 	public double SAL_REF_TO_SD = 12;
 	/** the stepper left by an arm if its trace beyond the separation point comes within this of it **/
@@ -237,7 +244,10 @@ public class FilamentResolver < T extends RealType< T > >
 		for (final double [] q : stretch)
 			dc.stretch.add(q.clone());
 		final int [] ref = refRange(pts, iT, why);
-		final MovingBoxLineField< T > fj = junctionField(pts, stretch, ref);
+		final int [] refLoc = {Math.max(0, iT - SAL_REF_POINTS), iT};
+		final boolean bComb = SAL_REF_COMBINE > 0 && !amTrigger(why) && (ref[0] != refLoc[0] || ref[1] != refLoc[1]);
+		final MovingBoxLineField< T > fj = junctionField(pts, stretch,
+				bComb ? new int [] {Math.min(ref[0], refLoc[0]), Math.max(ref[1], refLoc[1])} : ref);
 		long tN = System.nanoTime();
 		dc.msField = (tN - tP) / 1e6;
 		tP = tN;
@@ -249,6 +259,8 @@ public class FilamentResolver < T extends RealType< T > >
 		}
 		dc.fieldVoxels = fj.box.dims[0] * fj.box.dims[1] * fj.box.dims[2];
 		dc.salRef = saliencyReference(fj, pts, ref);
+		if(bComb)
+			dc.salRef = combineRef(dc.salRef, saliencyReference(fj, pts, refLoc));
 		findArms(dc, fj, pts, stretch);
 		tN = System.nanoTime();
 		dc.msArms = (tN - tP) / 1e6;
@@ -270,7 +282,8 @@ public class FilamentResolver < T extends RealType< T > >
 		TubeConnectivity< T > cn = null;
 		if(bConnect)
 		{
-			cn = new TubeConnectivity<>(this, fj, stretch, dc.salRef, pts.subList(ref[0], ref[1] + 1), L);
+			cn = new TubeConnectivity<>(this, fj, stretch, dc.salRef, pts.subList(ref[0], ref[1] + 1),
+					bComb ? pts.subList(refLoc[0], refLoc[1] + 1) : null, L);
 			dc.comp = cn.comp;
 			for (int i = 0; i < L.size(); i++)
 				for (int j = i + 1; j < L.size(); j++)
@@ -532,17 +545,32 @@ public class FilamentResolver < T extends RealType< T > >
 		return sl[sl.length / 2];
 	}
 
+	/** A or mu1 among the triggers (why) **/
+	static boolean amTrigger(final String why)
+	{
+		if(why == null)
+			return false;
+		for (final String w : why.split("\\+"))
+			if(w.equals("A") || w.equals("mu1"))
+				return true;
+		return false;
+	}
+
+	/** the trailing reference a and the local one b combined (SAL_REF_COMBINE: 1 the lower, 2 the mean; otherwise a) **/
+	double combineRef(final double a, final double b)
+	{
+		return SAL_REF_COMBINE == 1 ? Math.min(a, b) : SAL_REF_COMBINE == 2 ? 0.5 * (a + b) : a;
+	}
+
 	/** the reference points of a decision at the entry iT, first and last index: the SAL_REF_POINTS points before the entry and the
-	 * entry; with SAL_REF_TRAIL, when A or mu1 fired (why), the points SAL_REF_FROM_SD to SAL_REF_TO_SD SDs of trace before the entry **/
+	 * entry; with SAL_REF_TRAIL, when A or mu1 fired (why; any trigger with SAL_REF_TRAIL_ALL), the points SAL_REF_FROM_SD to SAL_REF_TO_SD
+	 * SDs of trace before the entry **/
 	int [] refRange(final List<double[]> pts, final int iT, final String why)
 	{
 		final int [] def = {Math.max(0, iT - SAL_REF_POINTS), iT};
 		if(!SAL_REF_TRAIL || why == null)
 			return def;
-		boolean bAM = false;
-		for (final String w : why.split("\\+"))
-			bAM |= w.equals("A") || w.equals("mu1");
-		if(!bAM)
+		if(!amTrigger(why) && !SAL_REF_TRAIL_ALL)
 			return def;
 		double back = 0;
 		int i1 = -1, i0 = -1;

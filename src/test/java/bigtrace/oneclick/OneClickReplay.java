@@ -30,7 +30,7 @@ import net.imglib2.view.Views;
  * (MATCH / DIFF), prints every decision (OCVisDebug.describeJunction) with -print, and writes one JSON per trace for figures: the line,
  * the trace per direction (physical), the decisions (as ResolverExamples) and maximum projections around the trace.
  * Options change the replay, to compare with the trace as logged: -junctions true|false, -saliency (the tracer before 2026-12-08:
- * saliency, mu1 power 1, two-sided tubeness for the connectivity), -noebackb, -salreftrail true|false (FilamentResolver.SAL_REF_TRAIL), -sepmax sd
+ * saliency, mu1 power 1, two-sided tubeness for the connectivity), -noebackb, -salreftrail true|false (FilamentResolver.SAL_REF_TRAIL), -salreftrailall true|false (SAL_REF_TRAIL_ALL), -salrefcombine 0|1|2 (SAL_REF_COMBINE), -sepmax sd
  * (SEP_MAX_SD), -salfrac f (SAL_FRAC), -turnmax deg (TURN_MAX_DEG), -borderjunction true|false
  * (OneClickCore.bBorderJunction), -holdjoin sd|NaN (OneClickCore.dTriggerStartJoinSD),
  * -keeptoshell true|false (OneClickCore.bKeepToShell), -headjoin true|false (OneClickCore.bHeadAfterJoin), -maskedstall true|false (OneClickCore.bMaskedStall),
@@ -41,7 +41,7 @@ import net.imglib2.view.Views;
  * mu1, A, brightness / its reference at the trigger, x, y, z; sepRow: the separation point) and every tube shell voxel with the arm
  * tests (shell: x, y, z, distance, saliency / salRef, line point, |cos| to the normal, near before; before: those points). -field: the
  * resolver's field over every junction (FilamentResolver.bKeepField) in the JSON as field (box, connectivity measure, reference, saliency, distance).
- * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-field] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt
+ * Usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-field] [-salreftrail true|false] [-salreftrailall true|false] [-salrefcombine 0|1|2] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt
  * Self test: OneClickReplay -selftest dir: synthetic stacks saved as TIF, traced as OneClickTrace does with its log lines (logLine)
  * in dir/console.txt, then replayed; every trace must MATCH. **/
 public class OneClickReplay
@@ -49,7 +49,8 @@ public class OneClickReplay
 	static String sImage = null, sOut = null;
 	static Boolean bJunctions = null;
 	static boolean bSaliency = false, bNoEBackB = false, bPrint = false, bDiag = false, bPaths = false, bField = false;
-	static Boolean bSalRefTrail = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null, bSepNext = null;
+	static int nSalRefCombine = -1;
+	static Boolean bSalRefTrail = null, bSalRefTrailAll = null, bBorderJunction = null, bKeepToShell = null, bHeadJoin = null, bEBackStall = null, bMaskedStall = null, bSepNext = null;
 	static int nSepExtend = -1;
 	static double dSepMax = Double.NaN, dSalFrac = Double.NaN, dTurnMax = Double.NaN;
 	static String sHoldJoin = null;
@@ -75,6 +76,8 @@ public class OneClickReplay
 				case "-paths": bPaths = true; break;
 				case "-field": bField = true; break;
 				case "-salreftrail": bSalRefTrail = Boolean.parseBoolean(args[++i]); break;
+				case "-salreftrailall": bSalRefTrailAll = Boolean.parseBoolean(args[++i]); break;
+				case "-salrefcombine": nSalRefCombine = Integer.parseInt(args[++i]); break;
 				case "-sepmax": dSepMax = Double.parseDouble(args[++i]); break;
 				case "-salfrac": dSalFrac = Double.parseDouble(args[++i]); break;
 				case "-turnmax": dTurnMax = Double.parseDouble(args[++i]); break;
@@ -96,7 +99,7 @@ public class OneClickReplay
 		}
 		if(sLog == null)
 		{
-			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-field] [-salreftrail true|false] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt");
+			System.out.println("usage: OneClickReplay [-image path] [-junctions true|false] [-saliency] [-noebackb] [-print] [-diag] [-paths] [-field] [-salreftrail true|false] [-salreftrailall true|false] [-salrefcombine 0|1|2] [-sepmax sd] [-salfrac f] [-turnmax deg] [-borderjunction true|false] [-holdjoin sd|NaN] [-keeptoshell true|false] [-pathtie deg] [-pathtiejoint true|false] [-pathlen deg] [-headjoin true|false] [-ebackstall true|false] [-maskedstall true|false] [-sepnext true|false] [-sepextend n] [-out dir] console.txt");
 			return;
 		}
 		if(sOut != null)
@@ -265,6 +268,8 @@ public class OneClickReplay
 		core.resolver.ENTRY_BACK_B = Boolean.parseBoolean(m.get("ebackb"));
 		//logged from 2026-12-14; lines before: the preset of then (no trailing reference, no follow limit, arm threshold 0.5)
 		core.resolver.SAL_REF_TRAIL = m.containsKey("salreftrail") && Boolean.parseBoolean(m.get("salreftrail"));
+		core.resolver.SAL_REF_TRAIL_ALL = m.containsKey("salreftrailall") && Boolean.parseBoolean(m.get("salreftrailall"));
+		core.resolver.SAL_REF_COMBINE = m.containsKey("salrefcombine") ? Integer.parseInt(m.get("salrefcombine")) : 0;
 		core.resolver.SEP_MAX_SD = m.containsKey("sepmax") ? Double.parseDouble(m.get("sepmax")) : 0;
 		core.resolver.SAL_FRAC = m.containsKey("salfrac") ? Double.parseDouble(m.get("salfrac")) : 0.5;
 		core.resolver.TURN_MAX_DEG = m.containsKey("turnmax") ? Double.parseDouble(m.get("turnmax")) : 0;
@@ -290,6 +295,10 @@ public class OneClickReplay
 			core.resolver.ENTRY_BACK_B = false;
 		if(bSalRefTrail != null)
 			core.resolver.SAL_REF_TRAIL = bSalRefTrail;
+		if(bSalRefTrailAll != null)
+			core.resolver.SAL_REF_TRAIL_ALL = bSalRefTrailAll;
+		if(nSalRefCombine >= 0)
+			core.resolver.SAL_REF_COMBINE = nSalRefCombine;
 		if(!Double.isNaN(dSepMax))
 			core.resolver.SEP_MAX_SD = dSepMax;
 		if(!Double.isNaN(dSalFrac))
@@ -318,7 +327,7 @@ public class OneClickReplay
 			core.resolver.PATH_TIE_JOINT = bPathTieJoint;
 		if(!Double.isNaN(dPathLen))
 			core.resolver.PATH_LEN_DEG = dPathLen;
-		final boolean bAsLogged = bJunctions == null && !bSaliency && !bNoEBackB && bSalRefTrail == null && Double.isNaN(dSepMax) && Double.isNaN(dSalFrac) && Double.isNaN(dTurnMax) && bBorderJunction == null && sHoldJoin == null && bKeepToShell == null && Double.isNaN(dPathTie) && bPathTieJoint == null && Double.isNaN(dPathLen) && bHeadJoin == null && bEBackStall == null && bMaskedStall == null && bSepNext == null && nSepExtend < 0;
+		final boolean bAsLogged = bJunctions == null && !bSaliency && !bNoEBackB && bSalRefTrail == null && bSalRefTrailAll == null && nSalRefCombine < 0 && Double.isNaN(dSepMax) && Double.isNaN(dSalFrac) && Double.isNaN(dTurnMax) && bBorderJunction == null && sHoldJoin == null && bKeepToShell == null && Double.isNaN(dPathTie) && bPathTieJoint == null && Double.isNaN(dPathLen) && bHeadJoin == null && bEBackStall == null && bMaskedStall == null && bSepNext == null && nSepExtend < 0;
 		if("true".equals(m.get("mask")))
 			System.out.println("trace " + n + ": traced with the ROI mask on; replayed without it");
 		core.bJoinDiag = bDiag;

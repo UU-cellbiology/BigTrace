@@ -47,9 +47,10 @@ class TubeConnectivity < T extends RealType< T > >
 	private final double [] h = new double[6];
 
 	/** f: the field over the junction; stretch: the tube's axis (physical); salRef: the saliency reference, refPts: the trace points
-	 * it was taken from (physical); nodes {x, y, z, ...} (physical) **/
+	 * it was taken from (physical), refPts2: other reference points whose median is combined with refPts' (FilamentResolver.combineRef;
+	 * null: none); nodes {x, y, z, ...} (physical) **/
 	TubeConnectivity(final FilamentResolver< T > r, final MovingBoxLineField< T > f_, final List<double[]> stretch, final double salRef,
-			final List<double[]> refPts, final List<double[]> nodes)
+			final List<double[]> refPts, final List<double[]> refPts2, final List<double[]> nodes)
 	{
 		img = r.fields;
 		f = f_;
@@ -58,13 +59,7 @@ class TubeConnectivity < T extends RealType< T > >
 		if(Double.isNaN(satoAlpha))
 			ref = salRef;
 		else
-		{
-			final double [] m = new double[refPts.size()];
-			for (int k = 0; k < m.length; k++)
-				m[k] = measure(img.gridVoxel(refPts.get(k)));
-			Arrays.sort(m);
-			ref = m[m.length / 2];
-		}
+			ref = refPts2 == null ? median(refPts) : r.combineRef(median(refPts), median(refPts2));
 		final double [] lo = new double[3], hi = new double[3];
 		img.bounds(stretch, r.R_TUBE + 1, lo, hi);
 		img.voxelRange(f, lo, hi, vMin, vMax);
@@ -112,6 +107,16 @@ class TubeConnectivity < T extends RealType< T > >
 				fill(node[k], nLab++);
 			comp[k] = lab[node[k]];
 		}
+	}
+
+	/** the median of the measure at the points P (physical) **/
+	double median(final List<double[]> P)
+	{
+		final double [] m = new double[P.size()];
+		for (int k = 0; k < m.length; k++)
+			m[k] = measure(img.gridVoxel(P.get(k)));
+		Arrays.sort(m);
+		return m[m.length / 2];
 	}
 
 	/** the line measure at the voxel v **/
