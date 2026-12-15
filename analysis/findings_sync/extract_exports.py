@@ -115,6 +115,7 @@ for p in glob.glob(os.path.join(repo, '**', '*.png'), recursive=True):
     pngs.setdefault(os.path.splitext(os.path.basename(p))[0], []).append(p)
 for md in glob.glob(os.path.join(out, '*', '*.md')):
     toks = set(re.findall(r'[A-Za-z0-9_.\-]+', open(md).read().replace('\\_', '_')))
+    toks |= {t.rstrip('.') for t in toks}  #a name that ends a sentence
     for n, ps in sorted(pngs.items()):
         if n in toks or n + '.png' in toks:
             src = max(ps, key=os.path.getmtime)
