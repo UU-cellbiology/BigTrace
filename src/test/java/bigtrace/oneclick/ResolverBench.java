@@ -84,9 +84,6 @@ public class ResolverBench
 				case "-tube": bTube = true; break;
 				case "-profile": bProfile = true; break;
 				case "-paths": bPaths = true; break;
-				case "-pathtie": dPathTie = Double.parseDouble(args[++i]); break;
-				case "-pathtiejoint": bPathTieJoint = true; break;
-				case "-pathlen": dPathLen = Double.parseDouble(args[++i]); break;
 				case "-salreftrail": bSalRefTrail = Boolean.parseBoolean(args[++i]); break;
 				case "-sepmax": dSepMax = Double.parseDouble(args[++i]); break;
 				case "-salfrac": dSalFrac = Double.parseDouble(args[++i]); break;
@@ -232,7 +229,7 @@ public class ResolverBench
 	/** FilamentResolver.PATH_TIE_DEG (-pathtie deg), applied after -preset; NaN: as set **/
 	static double dPathTie = Double.NaN;
 	/** FilamentResolver.PATH_TIE_JOINT (-pathtiejoint) **/
-	static boolean bPathTieJoint = false;
+	static Boolean bPathTieJoint = null;
 	/** FilamentResolver.PATH_LEN_DEG (-pathlen deg) **/
 	static double dPathLen = Double.NaN;
 	/** options of 2026-12-14, applied after -preset (null / NaN: as set): -salreftrail b, -sepmax sd, -salfrac f, -turnmax deg,
@@ -250,7 +247,7 @@ public class ResolverBench
 	static Boolean bEBackB = null;
 
 	/** the options of 2026-12-14 (-salreftrail b, -sepmax sd, -salfrac f, -turnmax deg, -borderjunction b, -holdjoin sd|NaN, -keeptoshell b,
-	 * -headjoin b, -ebackstall b, -maskedstall b): parses the one at args[i] into the fields; returns the index of its value, or -1 if
+	 * -headjoin b, -ebackstall b, -maskedstall b, -sepnext b, -sepextend n, -pathtie deg, -pathtiejoint [b], -pathlen deg): parses the one at args[i] into the fields; returns the index of its value, or -1 if
 	 * args[i] is not one of them (also used by ResolverExamples) **/
 	static int parseDayOption(final String [] args, final int i)
 	{
@@ -268,6 +265,17 @@ public class ResolverBench
 			case "-maskedstall": bMaskedStall = Boolean.parseBoolean(args[i + 1]); return i + 1;
 			case "-sepnext": bSepNext = Boolean.parseBoolean(args[i + 1]); return i + 1;
 			case "-sepextend": nSepExtend = Integer.parseInt(args[i + 1]); return i + 1;
+			case "-pathtie": dPathTie = Double.parseDouble(args[i + 1]); return i + 1;
+			case "-pathlen": dPathLen = Double.parseDouble(args[i + 1]); return i + 1;
+			case "-pathtiejoint":
+				//the value is optional (true when left out)
+				if(i + 1 < args.length && (args[i + 1].equals("true") || args[i + 1].equals("false")))
+				{
+					bPathTieJoint = Boolean.parseBoolean(args[i + 1]);
+					return i + 1;
+				}
+				bPathTieJoint = true;
+				return i;
 			default: return -1;
 		}
 	}
@@ -299,6 +307,12 @@ public class ResolverBench
 			core.resolver.SEP_NEXT_JUNCTION = bSepNext;
 		if(nSepExtend >= 0)
 			core.resolver.SEP_EXTEND = nSepExtend;
+		if(!Double.isNaN(dPathTie))
+			core.resolver.PATH_TIE_DEG = dPathTie;
+		if(bPathTieJoint != null)
+			core.resolver.PATH_TIE_JOINT = bPathTieJoint;
+		if(!Double.isNaN(dPathLen))
+			core.resolver.PATH_LEN_DEG = dPathLen;
 	}
 
 	static void runImage(final MCase c, final ArrayImg<FloatType, FloatArray> img, final double snr, final int seed, final PrintWriter w,
@@ -328,12 +342,6 @@ public class ResolverBench
 			core.resolver.setUserPreset();
 		if(bEBackB != null)
 			core.resolver.ENTRY_BACK_B = bEBackB;
-		if(!Double.isNaN(dPathTie))
-			core.resolver.PATH_TIE_DEG = dPathTie;
-		if(bPathTieJoint)
-			core.resolver.PATH_TIE_JOINT = true;
-		if(!Double.isNaN(dPathLen))
-			core.resolver.PATH_LEN_DEG = dPathLen;
 		applyDayOptions(core);
 		core.resolver.bArmPaths = bPaths;
 		core.bJoinDiag = bJoins;
