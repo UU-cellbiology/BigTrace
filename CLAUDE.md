@@ -147,6 +147,17 @@ Main code, in packages since 2026-12-08 (before: all in `bigtrace.math`):
   003 73 -> 100 % (on the reference 87 -> 100 %). Also added, off and not in the preset: `SEP_EXTEND` n (when the limit ended
   the follow and the margin is below 10 deg, follow on and decide again). Logged as `sepnext`, `sepextend` (lines without them:
   off); ResolverBench/OneClickReplay `-sepmax 8 -sepnext false` = the preset before.
+- Four options in the user preset from 2026-12-15 (Eugene's decision): `FilamentResolver.PATH_TIE_DEG` 5 with `PATH_TIE_JOINT` (path
+  tie-break: when the entry's two cheapest partners are within 5 deg, pairs are costed by the bends of the cheapest path through the
+  tube and assigned jointly on those), `PATH_LEN_DEG` 90 (path length cost: + 90 deg x (path length / chord - 1)), `ENTRY_BACK_STALL` (heading 2.5 SDs back at a stall) and `OneClickCore.bMaskedStall`
+  (when the masked stepper rerun of a MASKED decision stalls inside the tube, that point is resolved as a stall junction, not a stop); before, bench/replay options only (`-pathtie 5 -pathtiejoint -pathlen 90 -ebackstall true
+  -maskedstall true`). Logged as `pathtie`, `ebackstall`, `maskedstall` (lines without them: off; old logs of 001-003 still MATCH).
+  Real examples (preset with next junction, `d1/exm00*/pre_next` vs `pre_all`), reference covered: 001 100 -> 100 %, 002 87 -> 97 %
+  (trace on it 89 -> 98 %, off it 43.2 -> 6.0 SDs), 003 100 -> 100 %; decision time alone (`t_next` vs `t_all`) 1.5 -> 1.6, 2.0 -> 1.7,
+  1.3 -> 1.5 s. Synthetic set (`d1/synth/next` vs `opt_next`): multi right SNR 0 58.8 -> 58.0 %, SNR 3 53.5 -> 54.6 %, clear 72.4 -> 72.8 /
+  66.9 -> 68.3 %, 28 better / 19 worse, wrong trace 5.25 -> 5.05 SDs; the 15 joining bundles the next junction brought through turn
+  again (straight on along the other filament). ResolverBench `-preset` now includes them; the preset without them: `-pathtie 0
+  -pathlen 0 -ebackstall false -maskedstall false`.
 - ImageJ time-lapses (fixed 2026-12-14): imglib2's `PlanarRandomAccess.move(long[])` / `move(Localizable)` (all versions 5.5-8.0.0
   checked) add the z distance to every higher dimension too, so on a time (or channel) slice of a planar ImageJ image a move in z
   also moves in time. imglib2's `LineConvolution` starts every line with such a move and, when box + kernel lie inside the image,

@@ -173,6 +173,13 @@ public class FilamentResolver < T extends RealType< T > >
 		//from 2026-12-14 (joining bundles, shallow crossings): the follow ends at the next junction instead of after SEP_MAX_SD SDs
 		SEP_MAX_SD = 0;
 		SEP_NEXT_JUNCTION = true;
+		//from 2026-12-15 (ExM examples 002, 003): path tie-break joint at 5 deg with the path length cost 90, heading 2.5 SDs back at a
+		//stall, the stepper rerun with the mask at a stall too
+		PATH_TIE_DEG = 5;
+		PATH_TIE_JOINT = true;
+		PATH_LEN_DEG = 90;
+		ENTRY_BACK_STALL = true;
+		core.bMaskedStall = true;
 	}
 
 	final OneClickCore< T > core;
